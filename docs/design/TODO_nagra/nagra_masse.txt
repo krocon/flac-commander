@@ -1,0 +1,63 @@
+NAGRA SN – Maße der Einzelbilder
+================================
+Alle Angaben in Pixeln der Bilddateien. Koordinaten "im Gerätebild" beziehen sich
+auf nagra_geraet_ohne_spulen.png bzw. nagra_geraet_ohne_spulen_ohne_zeiger.png
+(beide 1958 x 1286, Ursprung links oben, x nach rechts, y nach unten).
+Werte mit "ca." sind am Bild abgeschätzt, alle anderen gemessen.
+
+Dateien
+-------
+nagra_geraet_ohne_spulen.png              1958 x 1286  Gerät ohne Spulen, mit Zeiger, Hintergrund transparent
+nagra_geraet_ohne_spulen_ohne_zeiger.png  1958 x 1286  wie oben, zusätzlich ohne Zeiger
+nagra_spule_rot.png                        872 x  873  rote Spule (links, Supply), Löcher transparent
+nagra_spule_silber.png                     868 x  868  silberne Spule (rechts, Take-up), Löcher transparent
+nagra_zeiger.png                           109 x  113  Zeiger des Messinstruments
+nagrasocial_freigestellt.png              1958 x 1286  Original mit Spulen und Zeiger (Vergleich)
+
+Rote Spule (links)
+------------------
+Mittelpunkt im Gerätebild        547.1 , 470.2
+Außenradius                      431.8   (Durchmesser 863.6)
+Linke obere Ecke im Gerätebild   111 , 34      (dort deckt das Spulenbild das Original)
+Mittelpunkt im Spulenbild        436.1 , 436.2 (Bildmitte 436.0 , 436.5 -> dreht praktisch um die Bildmitte)
+6 Löcher, Radius                 ca. 116
+Mittelloch, Radius               ca. 135.5
+Bandwickel im Original, Radius   ca. 258  (volle Spule)
+
+Silberne Spule (rechts)
+-----------------------
+Mittelpunkt im Gerätebild        1508.5 , 471.0
+Außenradius                      429.5   (Durchmesser 859.0)
+Linke obere Ecke im Gerätebild   1075 , 37
+Mittelpunkt im Spulenbild        433.5 , 434.0 (Bildmitte 434.0 , 434.0)
+6 Löcher, Radius                 ca. 115.5
+Mittelloch, Radius               ca. 134.5
+Bandwickel im Original, Radius   ca. 225  (fast leere Spule)
+
+Naben (im Gerätebild ohne Spulen sichtbar)
+------------------------------------------
+Radius                           ca. 133
+Mittelpunkte                     wie die Spulen (547 , 470 und 1508 , 471)
+Abstand der Spulenmitten         961.4
+
+Zeiger (Messinstrument rechts unten)
+------------------------------------
+Linke obere Ecke im Gerätebild   1683 , 1016
+Drehpunkt im Zeigerbild           102 ,  106   (rechts unten; Achse des Messwerks)
+Drehpunkt im Gerätebild          1785 , 1122
+Spitze im Zeigerbild                6 ,    6
+Spitze im Gerätebild             1689 , 1022
+Sichtbare Länge                  ca. 68  (von der Spitze 138 bis zum Drehpunkt; dazwischen leer)
+Breite                           ca. 7
+Stellung im Bild                 linker Anschlag: 43.9 Grad links der Senkrechten
+Skala                            ca. 86 Grad im Uhrzeigersinn bis zum rechten Ende (grüner Bereich)
+                                 -> für das Zeigerbild: 0 Grad = linker Anschlag, ca. +86 Grad = rechtes Ende
+Glas des Instruments             Mitte ca. 1780 , 1103, Radius ca. 133
+
+Umrechnen in CSS-Pixel eines Skins
+----------------------------------
+Faktor f = Fensterbreite / 1958. Beispiel Fensterbreite 640: f = 0.32686
+  Gerät                640 x 420
+  rote Spule           285 x 285   bei x 36.3 , y 11.1    (Mitte 178.8 , 153.7)
+  silberne Spule       284 x 284   bei x 351.4 , y 12.1   (Mitte 493.1 , 154.0)
+  Zeiger                36 x 37    bei x 550.1 , y 332.1  (Drehpunkt im Bild 33.3 , 34.6)
