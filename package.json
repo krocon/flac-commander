@@ -1,6 +1,6 @@
 {
   "name": "flac-commander",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Skinnable cross-platform music player – Tauri 2 desktop app with a native Rust audio engine",
   "private": true,
   "license": "MIT",
