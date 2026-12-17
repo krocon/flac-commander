@@ -36,7 +36,10 @@ describe('SkinChooser', () => {
     await store.ready;
   });
 
-  afterEach(() => setLanguage('en'));
+  afterEach(() => {
+    setLanguage('en');
+    localStorage.removeItem('fc.skinsCompact');
+  });
 
   function button(label: string): HTMLButtonElement {
     const found = [...el.querySelectorAll('button')].find(
@@ -170,5 +173,33 @@ describe('SkinChooser', () => {
     await store.openChooser();
     el.querySelector('dialog')?.dispatchEvent(new Event('close'));
     expect(store.chooserOpen()).toBe(false);
+  });
+
+  it('switches to compact image-only mode, activates a skin on click, and remembers the view', async () => {
+    await open();
+    expect(el.querySelector('.skins')?.classList.contains('compact')).toBe(false);
+    expect(button('Kartenansicht').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Kompakte Bildansicht').getAttribute('aria-pressed')).toBe('false');
+
+    button('Kompakte Bildansicht').click();
+    await vi.waitFor(() =>
+      expect(el.querySelector('.skins')?.classList.contains('compact')).toBe(true),
+    );
+    expect(button('Kartenansicht').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Kompakte Bildansicht').getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelectorAll('.about')).toHaveLength(0);
+    expect(el.querySelectorAll('button.tile')).toHaveLength(3);
+    expect(button('Verwenden: Modern').disabled).toBe(true);
+    expect(localStorage.getItem('fc.skinsCompact')).toBe('1');
+
+    button('Verwenden: Retro').click();
+    await vi.waitFor(() => expect(api.commands).toEqual(['activate io.github.krocon.retro']));
+
+    // a new chooser instance starts in the remembered compact mode
+    const second = TestBed.createComponent(SkinChooser);
+    const secondEl = second.nativeElement as HTMLElement;
+    await vi.waitFor(() =>
+      expect(secondEl.querySelector('.skins')?.classList.contains('compact')).toBe(true),
+    );
   });
 });

@@ -24,6 +24,9 @@ export const SKINS_TEXTS_EN = {
   filter: 'Filter skins',
   filterHint: 'Name or keyword …',
   noMatch: 'No skin matches.',
+  viewMode: 'View',
+  viewCards: 'Cards view',
+  viewCompact: 'Compact image view',
 };
 
 export const SKINS_TEXTS = translatable('skins', SKINS_TEXTS_EN, { de: SKINS_TEXTS_DE });

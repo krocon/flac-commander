@@ -4,95 +4,186 @@
     <button type="button" class="plain" [attr.aria-label]="t.close" (click)="close()">✕</button>
   </header>
 
-  <!-- the label lies in the field and moves up out of the way once the field is in use -->
-  <label class="field">
-    <input
-      #filter
-      type="search"
-      placeholder=" "
-      [attr.aria-label]="t.filter"
-      [value]="query()"
-      (input)="query.set(filter.value)"
-    />
-    <span>{{ t.filterHint }}</span>
-  </label>
+  <div class="toolbar">
+    <!-- the label lies in the field and moves up out of the way once the field is in use -->
+    <label class="field">
+      <input
+        #filter
+        type="search"
+        placeholder=" "
+        [attr.aria-label]="t.filter"
+        [value]="query()"
+        (input)="query.set(filter.value)"
+      />
+      <span>{{ t.filterHint }}</span>
+    </label>
 
-  <ul class="skins">
-    @for (skin of shown(); track skin.id) {
-      <li [class.active]="skin.id === store.activeId()" [style.--i]="$index">
-        @if (store.previewUrl(skin); as preview) {
-          <img
-            [src]="preview"
-            [alt]="t.previewOf(skin.name)"
-            [title]="t.activate + ': ' + skin.name"
-            (dblclick)="use(skin.id)"
+    <div class="view-toggle" role="group" [attr.aria-label]="t.viewMode">
+      <button
+        type="button"
+        [attr.aria-pressed]="!compact()"
+        [attr.aria-label]="t.viewCards"
+        [title]="t.viewCards"
+        (click)="setCompact(false)"
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="5.5" height="6" rx="1.2" fill="currentColor" />
+          <rect x="9" y="1.5" width="5.5" height="6" rx="1.2" fill="currentColor" />
+          <rect
+            x="1.5"
+            y="9.5"
+            width="5.5"
+            height="1.6"
+            rx="0.8"
+            fill="currentColor"
+            opacity="0.65"
           />
-        } @else {
-          <div class="no-preview" aria-hidden="true"></div>
-        }
-        <div class="about">
-          <p class="name">
-            {{ skin.name }}
-            @if (skin.id === store.activeId()) {
-              <span class="badge">{{ t.active }}</span>
-            }
-          </p>
-          <p class="meta">
-            {{ t.version(skin.version) }}
-            @if (skin.author) {
-              · {{ t.by(skin.author) }}
-            }
-            @if (skin.builtIn) {
-              · {{ t.builtIn }}
-            }
-          </p>
-          @if (skin.description) {
-            <p class="description">{{ skin.description }}</p>
-          }
-          @if (skin.keywords?.length) {
-            <p class="keywords">
-              @for (keyword of skin.keywords; track keyword) {
-                <button type="button" class="keyword" (click)="query.set(keyword)">
-                  {{ keyword }}
-                </button>
-              }
-            </p>
-          }
-        </div>
-        <div class="buttons">
-          <button
-            type="button"
-            class="primary"
-            [disabled]="skin.id === store.activeId()"
-            [attr.aria-label]="t.activate + ': ' + skin.name"
-            (click)="use(skin.id)"
-          >
-            {{ t.activate }}
-          </button>
-          <button
-            type="button"
-            [attr.aria-label]="t.export + ': ' + skin.name"
-            (click)="store.export(skin)"
-          >
-            {{ t.export }}
-          </button>
-          @if (!skin.builtIn) {
+          <rect
+            x="1.5"
+            y="12.4"
+            width="3.8"
+            height="1.6"
+            rx="0.8"
+            fill="currentColor"
+            opacity="0.45"
+          />
+          <rect
+            x="9"
+            y="9.5"
+            width="5.5"
+            height="1.6"
+            rx="0.8"
+            fill="currentColor"
+            opacity="0.65"
+          />
+          <rect
+            x="9"
+            y="12.4"
+            width="3.8"
+            height="1.6"
+            rx="0.8"
+            fill="currentColor"
+            opacity="0.45"
+          />
+        </svg>
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="compact()"
+        [attr.aria-label]="t.viewCompact"
+        [title]="t.viewCompact"
+        (click)="setCompact(true)"
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="3.6" height="7" rx="1" fill="currentColor" />
+          <rect x="1.5" y="10" width="3.6" height="4.5" rx="1" fill="currentColor" />
+          <rect x="6.2" y="1.5" width="3.6" height="4.5" rx="1" fill="currentColor" />
+          <rect x="6.2" y="7.5" width="3.6" height="7" rx="1" fill="currentColor" />
+          <rect x="10.9" y="1.5" width="3.6" height="6" rx="1" fill="currentColor" />
+          <rect x="10.9" y="9" width="3.6" height="5.5" rx="1" fill="currentColor" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="skins-scroll">
+    <ul class="skins" [class.compact]="compact()">
+      @for (skin of shown(); track skin.id) {
+        <li [class.active]="skin.id === store.activeId()" [style.--i]="$index">
+          @if (compact()) {
             <button
               type="button"
-              [attr.aria-label]="t.remove + ': ' + skin.name"
-              (click)="store.remove(skin.id)"
+              class="tile"
+              [disabled]="skin.id === store.activeId()"
+              [attr.aria-label]="t.activate + ': ' + skin.name"
+              [title]="skin.name"
+              (click)="use(skin.id)"
             >
-              {{ t.remove }}
+              @if (store.previewUrl(skin); as preview) {
+                <img [src]="preview" alt="" />
+              } @else {
+                <span class="no-preview">{{ skin.name }}</span>
+              }
+              @if (skin.id === store.activeId()) {
+                <span class="badge">{{ t.active }}</span>
+              }
             </button>
+          } @else {
+            @if (store.previewUrl(skin); as preview) {
+              <img
+                [src]="preview"
+                [alt]="t.previewOf(skin.name)"
+                [title]="t.activate + ': ' + skin.name"
+                (dblclick)="use(skin.id)"
+              />
+            } @else {
+              <div class="no-preview" aria-hidden="true"></div>
+            }
+            <div class="about">
+              <p class="name">
+                {{ skin.name }}
+                @if (skin.id === store.activeId()) {
+                  <span class="badge">{{ t.active }}</span>
+                }
+              </p>
+              <p class="meta">
+                {{ t.version(skin.version) }}
+                @if (skin.author) {
+                  · {{ t.by(skin.author) }}
+                }
+                @if (skin.builtIn) {
+                  · {{ t.builtIn }}
+                }
+              </p>
+              @if (skin.description) {
+                <p class="description">{{ skin.description }}</p>
+              }
+              @if (skin.keywords?.length) {
+                <p class="keywords">
+                  @for (keyword of skin.keywords; track keyword) {
+                    <button type="button" class="keyword" (click)="query.set(keyword)">
+                      {{ keyword }}
+                    </button>
+                  }
+                </p>
+              }
+            </div>
+            <div class="buttons">
+              <button
+                type="button"
+                class="primary"
+                [disabled]="skin.id === store.activeId()"
+                [attr.aria-label]="t.activate + ': ' + skin.name"
+                (click)="use(skin.id)"
+              >
+                {{ t.activate }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-label]="t.export + ': ' + skin.name"
+                (click)="store.export(skin)"
+              >
+                {{ t.export }}
+              </button>
+              @if (!skin.builtIn) {
+                <button
+                  type="button"
+                  [attr.aria-label]="t.remove + ': ' + skin.name"
+                  (click)="store.remove(skin.id)"
+                >
+                  {{ t.remove }}
+                </button>
+              }
+            </div>
           }
-        </div>
-      </li>
-    } @empty {
-      @if (query()) {
-        <li class="none">{{ t.noMatch }}</li>
+        </li>
+      } @empty {
+        @if (query()) {
+          <li class="none">{{ t.noMatch }}</li>
+        }
       }
-    }
-  </ul>
+    </ul>
+  </div>
 
   @if (store.notice(); as notice) {
     <p class="notice" role="status">{{ notice }}</p>

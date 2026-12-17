@@ -46,24 +46,26 @@
       "components": [
         {
           "type": "pack",
+          "source": "playlist.position",
           "x": 56,
           "y": 20,
           "width": 228,
           "height": 228,
-          "from": 226,
-          "to": 100,
+          "from": 100,
+          "to": 226,
           "states": {
             "normal": "assets/tape-left.png"
           }
         },
         {
           "type": "pack",
+          "source": "playlist.position",
           "x": 356,
           "y": 20,
           "width": 228,
           "height": 228,
-          "from": 100,
-          "to": 226,
+          "from": 226,
+          "to": 100,
           "states": {
             "normal": "assets/tape-right.png"
           }
@@ -300,6 +302,7 @@
         },
         {
           "type": "needle",
+          "source": "player.level",
           "x": 570,
           "y": 346,
           "width": 4,

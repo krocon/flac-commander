@@ -13,6 +13,16 @@ import { WindowsStore } from '../windows/windows.store';
 import { SkinStore } from './skin.store';
 import { SKINS_TEXTS } from './skins-texts';
 
+const COMPACT_KEY = 'fc.skinsCompact';
+
+function storedCompact(): boolean {
+  try {
+    return localStorage.getItem(COMPACT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Where skins are chosen, imported and removed. In the main window it is a dialog; with `page`
  * it fills a window of its own. Looks the same in every skin's colours.
@@ -20,7 +30,7 @@ import { SKINS_TEXTS } from './skins-texts';
 @Component({
   selector: 'app-skin-chooser',
   templateUrl: './skin-chooser.html',
-  styleUrl: './skin-chooser.css',
+  styleUrls: ['./skin-chooser.css', './skin-chooser-compact.css'],
   host: {
     '[class.page]': 'page()',
     // the window is only hidden between uses: what it shows may be old
@@ -39,6 +49,8 @@ export class SkinChooser {
 
   /** What the user typed to narrow the list down. */
   protected readonly query = signal('');
+  /** Whether the gallery shows only compact preview images in lanes instead of full cards. */
+  protected readonly compact = signal(storedCompact());
   /** The skins whose name, description or keywords contain every word typed. */
   protected readonly shown = computed(() => {
     const words = this.query().toLowerCase().split(/\s+/).filter(Boolean);
@@ -82,6 +94,15 @@ export class SkinChooser {
         dialog.close();
       }
     });
+  }
+
+  protected setCompact(value: boolean): void {
+    this.compact.set(value);
+    try {
+      localStorage.setItem(COMPACT_KEY, value ? '1' : '0');
+    } catch {
+      // storage may be unavailable
+    }
   }
 
   /** Choosing a skin is the end of choosing: the chooser goes away, unless it failed. */

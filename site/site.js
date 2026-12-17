@@ -208,13 +208,21 @@
     }).observe(canvas);
   })();
 
-  /* ── gallery: filter as the app's skin picker does ── */
+  /* ── gallery: filter and view toggle as the app's skin picker does ── */
   (function gallery() {
+    const bar = $('.filter-bar');
     const input = $('.filter');
+    const box = $('.gallery');
     const items = $$('.sk');
     const count = $('.filter-n');
+    const views = $$('.view-toggle [data-view]');
     if (!input || !items.length) return;
+    if (bar) bar.hidden = false;
     input.hidden = false;
+    for (const item of items) {
+      const img = $('img', item), name = $('b', item)?.textContent;
+      if (img && name && !img.title) img.title = name;
+    }
     const apply = () => {
       const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
       let n = 0;
@@ -228,6 +236,18 @@
     };
     input.addEventListener('input', apply);
     for (const b of $$('[data-find]')) b.addEventListener('click', () => { input.value = b.dataset.find; apply(); input.focus(); });
+
+    const setView = (mode, save) => {
+      const compact = mode === 'compact';
+      box?.classList.toggle('compact', compact);
+      for (const b of views) b.setAttribute('aria-pressed', String(b.dataset.view === (compact ? 'compact' : 'cards')));
+      if (save) {
+        try { localStorage.setItem('fc.siteSkinsView', compact ? 'compact' : 'cards'); } catch {}
+      }
+      seek?.layout();
+    };
+    try { if (localStorage.getItem('fc.siteSkinsView') === 'compact') setView('compact', false); } catch {}
+    for (const b of views) b.addEventListener('click', () => setView(b.dataset.view, true));
   })();
 
   /* ── equalizer: the app's own presets ── */

@@ -14,8 +14,26 @@ const site = dirname(fileURLToPath(import.meta.url));
 const root = join(site, '..');
 const skinsDir = join(root, 'skins');
 const out = join(site, 'img', 'skins');
-/** Shown first; the rest follows by name. */
-const first = ['vinyl', 'reel'];
+/** Curated order matching `DISPLAY_ORDER` in `crates/fc-core/src/skins/mod.rs` so similar skins sit side by side. */
+const order = [
+  // Turntable
+  'vinyl',
+  // Reel-to-reel tape machines
+  'field', 'ruby', 'nano', 'master', 'reel', 'silver', 'crimson',
+  // Cassette players & decks
+  'crystal', 'memo', 'tape', 'mixtape', 'stripe', 'radar', 'magnet',
+  'walk', 'classic', 'deck', 'meter', 'chrome', 'ferro',
+  // Pocket players, Walkman & handheld recorders
+  'linear', 'recorder', 'onyx', 'wheel', 'click',
+  // VU meters, rotary dial & hi-fi receivers
+  'studio', 'needle', 'dub', 'dial', 'hifi', 'amp',
+  // Minimal functional panels & synthesiser
+  'panel', 'console', 'lever', 'switch', 'patch',
+  // Calculators, drum machine & glowing displays
+  'pocket', 'keys', 'beat', 'gauge', 'neon', 'ember',
+  // Graphic, monochrome & retro
+  'mono', 'split', 'system', 'retro',
+];
 /** Counted, but not pictured: the preview of this skin is a small placeholder, not a picture of the player. */
 const unpictured = ['retro'];
 
@@ -44,7 +62,7 @@ function skins() {
     if (!skin.preview) continue;
     list.push({ dir, skin, source: join(skinsDir, dir, skin.preview) });
   }
-  const rank = (s) => (first.includes(s.dir) ? first.indexOf(s.dir) : first.length);
+  const rank = (s) => (order.includes(s.dir) ? order.indexOf(s.dir) : order.length);
   return list.sort((a, b) => rank(a) - rank(b) || a.skin.name.localeCompare(b.skin.name));
 }
 

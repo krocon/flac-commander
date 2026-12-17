@@ -139,6 +139,12 @@ input[type='range'] {
     transition: none;
   }
 
+  &.meter {
+    cursor: default;
+    pointer-events: none;
+    transition: transform 75ms ease-out;
+  }
+
   &.disabled {
     cursor: default;
   }

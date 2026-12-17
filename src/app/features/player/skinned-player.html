@@ -124,6 +124,7 @@
       @case ('playlist') {
         <app-playlist
           class="placed compact"
+          [class.overlay]="inScreenList()"
           [compact]="true"
           [style.left.px]="item.left"
           [style.top.px]="item.top"
@@ -175,31 +176,45 @@
         </div>
       }
       @case ('needle') {
-        <div
-          class="placed needle"
-          role="slider"
-          tabindex="0"
-          [class.dragging]="dragging()"
-          [class.disabled]="!view.seekable()"
-          [style.left.px]="item.left"
-          [style.top.px]="item.top"
-          [style.width.px]="item.width"
-          [style.height.px]="item.height"
-          [style.background-image]="item.normal"
-          [style.transform-origin]="(c.pivotX ?? 0) + 'px ' + (c.pivotY ?? 0) + 'px'"
-          [style.transform]="'rotate(' + needleAngle(c) + 'deg)'"
-          [attr.aria-label]="t.position"
-          [attr.aria-valuemin]="0"
-          [attr.aria-valuemax]="store.durationMs() ?? 0"
-          [attr.aria-valuenow]="store.positionMs()"
-          [attr.aria-valuetext]="view.positionText()"
-          [attr.aria-disabled]="!view.seekable()"
-          (pointerdown)="needleDown($event, c)"
-          (pointermove)="needleMove($event, c)"
-          (pointerup)="needleUp($event, c)"
-          (pointercancel)="needleUp($event, c)"
-          (keydown)="needleKey($event)"
-        ></div>
+        @if (isLevelNeedle(c)) {
+          <div
+            class="placed needle meter"
+            aria-hidden="true"
+            [style.left.px]="item.left"
+            [style.top.px]="item.top"
+            [style.width.px]="item.width"
+            [style.height.px]="item.height"
+            [style.background-image]="item.normal"
+            [style.transform-origin]="(c.pivotX ?? 0) + 'px ' + (c.pivotY ?? 0) + 'px'"
+            [style.transform]="'rotate(' + needleAngle(c) + 'deg)'"
+          ></div>
+        } @else {
+          <div
+            class="placed needle"
+            role="slider"
+            tabindex="0"
+            [class.dragging]="dragging()"
+            [class.disabled]="!view.seekable()"
+            [style.left.px]="item.left"
+            [style.top.px]="item.top"
+            [style.width.px]="item.width"
+            [style.height.px]="item.height"
+            [style.background-image]="item.normal"
+            [style.transform-origin]="(c.pivotX ?? 0) + 'px ' + (c.pivotY ?? 0) + 'px'"
+            [style.transform]="'rotate(' + needleAngle(c) + 'deg)'"
+            [attr.aria-label]="t.position"
+            [attr.aria-valuemin]="0"
+            [attr.aria-valuemax]="store.durationMs() ?? 0"
+            [attr.aria-valuenow]="store.positionMs()"
+            [attr.aria-valuetext]="view.positionText()"
+            [attr.aria-disabled]="!view.seekable()"
+            (pointerdown)="needleDown($event, c)"
+            (pointermove)="needleMove($event, c)"
+            (pointerup)="needleUp($event, c)"
+            (pointercancel)="needleUp($event, c)"
+            (keydown)="needleKey($event)"
+          ></div>
+        }
       }
       @case ('image') {
         <div

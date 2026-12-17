@@ -21,6 +21,7 @@ import { SkinnedPlayer } from './skinned-player';
 
 describe('SkinnedPlayer', () => {
   let player: FakePlayerApi;
+  let playlist: FakePlaylistApi;
   let el: HTMLElement;
   let opened: number;
 
@@ -28,7 +29,7 @@ describe('SkinnedPlayer', () => {
     setLanguage('de');
     player = new FakePlayerApi();
     player.snapshot = TRACK_STATE;
-    const playlist = new FakePlaylistApi();
+    playlist = new FakePlaylistApi();
     playlist.snapshot = PLAYLIST;
     const skins = new FakeSkinApi();
     skins.snapshot = RETRO_SKIN;
@@ -291,5 +292,258 @@ describe('SkinnedPlayer', () => {
     const page = fixture.nativeElement as HTMLElement;
     await vi.waitFor(() => expect(page.querySelector('app-playlist')).toBeTruthy());
     expect(page.querySelector('button.grip')).toBeNull();
+  });
+
+  it('a skin without collapsedHeight but with an app.playlist button toggles an opaque in-screen list without a grip', async () => {
+    const toggleBtn = {
+      type: 'button' as const,
+      action: 'app.playlist',
+      x: 10,
+      y: 10,
+      width: 24,
+      height: 24,
+      source: null,
+      states: null,
+      align: null,
+      fontSize: null,
+      color: null,
+    };
+    const fixture = TestBed.createComponent(SkinnedPlayer);
+    fixture.componentRef.setInput('layout', {
+      ...RETRO_SKIN.player,
+      components: [...RETRO_SKIN.player!.components, toggleBtn],
+    });
+    const page = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(page.querySelector('app-playlist.overlay')).toBeTruthy());
+    expect(page.querySelector('button.grip')).toBeNull();
+
+    fixture.componentRef.setInput('listAway', true);
+    await vi.waitFor(() => expect(page.querySelector('app-playlist')).toBeNull());
+    expect(page.querySelector('button.grip')).toBeNull();
+  });
+
+  it('a pack with source playlist.position follows the progress of the whole playlist', async () => {
+    const packBase = {
+      type: 'pack' as const,
+      x: 10,
+      y: 10,
+      width: 240,
+      height: 240,
+      action: null,
+      source: 'playlist.position',
+      states: {
+        normal: 'assets/tape.png',
+        hover: null,
+        pressed: null,
+        active: null,
+        disabled: null,
+      },
+      align: null,
+      fontSize: null,
+      color: null,
+    };
+    const fixture = TestBed.createComponent(SkinnedPlayer);
+    fixture.componentRef.setInput('layout', {
+      ...RETRO_SKIN.player,
+      components: [
+        { ...packBase, from: 236, to: 104 },
+        { ...packBase, x: 260, from: 104, to: 236 },
+      ],
+    });
+    playlist.emit({
+      entries: [
+        {
+          id: 1,
+          path: '/a.flac',
+          fileName: 'a.flac',
+          meta: { title: 'A', artist: null, album: null, durationMs: 100_000 },
+          error: null,
+        },
+        {
+          id: 2,
+          path: '/b.flac',
+          fileName: 'b.flac',
+          meta: { title: 'B', artist: null, album: null, durationMs: 100_000 },
+          error: null,
+        },
+        {
+          id: 3,
+          path: '/c.flac',
+          fileName: 'c.flac',
+          meta: { title: 'C', artist: null, album: null, durationMs: 100_000 },
+          error: null,
+        },
+      ],
+      currentId: 2,
+      repeat: 'off',
+      shuffle: false,
+    });
+    player.emit({
+      ...TRACK_STATE,
+      track: { ...TRACK_STATE.track!, info: { ...TRACK_STATE.track!.info, durationMs: 100_000 } },
+      positionMs: 50_000,
+    });
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    const packs = () => Array.from(page.querySelectorAll<HTMLElement>('.pack'));
+
+    // Track 2 of 3 at 50 s -> 150 s / 300 s = 50 % -> both reels at diameter 170 px (radius 85 px)
+    expect(packs()[0].style.clipPath).toBe('circle(85px at 50% 50%)');
+    expect(packs()[1].style.clipPath).toBe('circle(85px at 50% 50%)');
+
+    // Track 1 at 0 s -> 0 % -> left full (radius 118 px), right empty (radius 52 px)
+    playlist.emit({
+      ...playlist.snapshot,
+      entries: [
+        {
+          id: 1,
+          path: '/a.flac',
+          fileName: 'a.flac',
+          meta: { title: 'A', artist: null, album: null, durationMs: 100_000 },
+          error: null,
+        },
+        {
+          id: 2,
+          path: '/b.flac',
+          fileName: 'b.flac',
+          meta: { title: 'B', artist: null, album: null, durationMs: 100_000 },
+          error: null,
+        },
+        {
+          id: 3,
+          path: '/c.flac',
+          fileName: 'c.flac',
+          meta: { title: 'C', artist: null, album: null, durationMs: 100_000 },
+          error: null,
+        },
+      ],
+      currentId: 1,
+    });
+    player.emit({
+      ...TRACK_STATE,
+      track: { ...TRACK_STATE.track!, info: { ...TRACK_STATE.track!.info, durationMs: 100_000 } },
+      positionMs: 0,
+    });
+    fixture.detectChanges();
+    expect(packs()[0].style.clipPath).toBe('circle(118px at 50% 50%)');
+    expect(packs()[1].style.clipPath).toBe('circle(52px at 50% 50%)');
+
+    // Track 3 at 100 s -> 100 % -> left empty (radius 52 px), right full (radius 118 px)
+    playlist.emit({
+      ...playlist.snapshot,
+      entries: [
+        {
+          id: 1,
+          path: '/a.flac',
+          fileName: 'a.flac',
+          meta: { title: 'A', artist: null, album: null, durationMs: 100_000 },
+          error: null,
+        },
+        {
+          id: 2,
+          path: '/b.flac',
+          fileName: 'b.flac',
+          meta: { title: 'B', artist: null, album: null, durationMs: 100_000 },
+          error: null,
+        },
+        {
+          id: 3,
+          path: '/c.flac',
+          fileName: 'c.flac',
+          meta: { title: 'C', artist: null, album: null, durationMs: 100_000 },
+          error: null,
+        },
+      ],
+      currentId: 3,
+    });
+    player.emit({
+      ...TRACK_STATE,
+      track: { ...TRACK_STATE.track!, info: { ...TRACK_STATE.track!.info, durationMs: 100_000 } },
+      positionMs: 100_000,
+    });
+    fixture.detectChanges();
+    expect(packs()[0].style.clipPath).toBe('circle(52px at 50% 50%)');
+    expect(packs()[1].style.clipPath).toBe('circle(118px at 50% 50%)');
+  });
+
+  it('a needle with source player.level deflects with the audio signal and keeps analysis on across skin changes', async () => {
+    const vuNeedle = {
+      type: 'needle' as const,
+      x: 200,
+      y: 100,
+      width: 10,
+      height: 48,
+      action: null,
+      source: 'player.level',
+      states: {
+        normal: 'assets/pointer.png',
+        hover: null,
+        pressed: null,
+        active: null,
+        disabled: null,
+      },
+      align: null,
+      fontSize: null,
+      color: null,
+      pivotX: 5,
+      pivotY: 44,
+      from: -48,
+      to: 46,
+      rest: -48,
+    };
+    const spectrum = {
+      type: 'spectrum' as const,
+      x: 20,
+      y: 20,
+      width: 120,
+      height: 24,
+      action: null,
+      source: null,
+      states: null,
+      align: null,
+      fontSize: null,
+      color: '#a31d16',
+    };
+    const fixture = TestBed.createComponent(SkinnedPlayer);
+    fixture.componentRef.setInput('layout', {
+      ...RETRO_SKIN.player,
+      components: [spectrum, vuNeedle],
+    });
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(player.spectrumRequests).toEqual(['on']));
+
+    const needle = () => page.querySelector<HTMLElement>('.needle.meter')!;
+    expect(needle().getAttribute('aria-hidden')).toBe('true');
+    expect(needle().getAttribute('role')).toBeNull();
+    expect(needle().getAttribute('tabindex')).toBeNull();
+    expect(needle().style.transform).toBe('rotate(-48deg)');
+
+    // full-scale audio swings the VU needle to `to`
+    player.emitSpectrum([0, 0.5, 1, 0.25]);
+    fixture.detectChanges();
+    expect(needle().style.transform).toBe('rotate(46deg)');
+
+    // pausing drops the needle back to rest
+    player.emit({ ...TRACK_STATE, status: 'paused' });
+    fixture.detectChanges();
+    expect(needle().style.transform).toBe('rotate(-48deg)');
+
+    // resuming and switching to a layout without a spectrum bar keeps the VU needle fed
+    player.emit({ ...TRACK_STATE, status: 'playing' });
+    fixture.componentRef.setInput('layout', {
+      ...RETRO_SKIN.player,
+      components: [vuNeedle],
+    });
+    fixture.detectChanges();
+    expect(player.spectrumRequests).toEqual(['on']);
+    player.emitSpectrum([0, 0.5, 1, 0.25]);
+    fixture.detectChanges();
+    expect(needle().style.transform).toBe('rotate(46deg)');
+
+    // switching to a skin without a VU needle turns off spectrum analysis
+    fixture.componentRef.setInput('layout', RETRO_SKIN.player);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(player.spectrumRequests).toEqual(['on', 'off']));
   });
 });

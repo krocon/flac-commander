@@ -24,4 +24,7 @@ export const SKINS_TEXTS_DE: Translation<typeof SKINS_TEXTS_EN> = {
   filter: 'Skins filtern',
   filterHint: 'Name oder Stichwort …',
   noMatch: 'Kein Skin passt.',
+  viewMode: 'Ansicht',
+  viewCards: 'Kartenansicht',
+  viewCompact: 'Kompakte Bildansicht',
 };

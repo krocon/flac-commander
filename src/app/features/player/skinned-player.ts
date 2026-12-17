@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ActionService } from '../../core/actions/action.service';
 import { describeError } from '../../core/errors/app-error';
 import { PlayerApi } from '../../core/player/player-api';
@@ -9,7 +9,9 @@ import {
   SkinPlayerWindow,
 } from '../../core/skins/skin.models';
 import { Playlist } from '../playlist/playlist';
+import { PlaylistStore } from '../playlist/playlist.store';
 import { SkinStore } from '../skins/skin.store';
+import { SpectrumFeed } from '../visualizer/spectrum-feed';
 import { Visualizer } from '../visualizer/visualizer';
 import { PlayerView } from './player-view';
 import { PLAYER_TEXTS } from './player-texts';
@@ -51,15 +53,37 @@ export class SkinnedPlayer {
   /** The skin says how tall it is without its list: it can be cut off above it. */
   protected readonly canCollapse = computed(() => (this.layout().collapsedHeight ?? null) !== null);
   protected readonly collapsed = computed(() => this.listAway() && this.canCollapse());
+  /** A fixed-height skin with its own playlist toggle button hides/shows the list inside its screen. */
+  protected readonly inScreenList = computed(
+    () => !this.canCollapse() && this.layout().components.some((c) => c.action === 'app.playlist'),
+  );
   /** Room below a collapsed player for the grip that brings the list back. */
   protected readonly gripHeight = LIST_GRIP_HEIGHT;
 
   protected readonly store = inject(PlayerStore);
+  private readonly playlist = inject(PlaylistStore);
+  private readonly spectrum = inject(SpectrumFeed);
   private readonly playerApi = inject(PlayerApi);
   protected readonly view = inject(PlayerView);
   protected readonly actions = inject(ActionService);
   protected readonly skins = inject(SkinStore);
   protected readonly t = PLAYER_TEXTS;
+
+  private readonly reducedMotion =
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** Whether this skin currently displays any audio-level (VU meter) needle. */
+  private readonly hasLevelNeedle = computed(
+    () => !this.reducedMotion && this.placed().some((item) => this.isLevelNeedle(item.component)),
+  );
+
+  constructor() {
+    effect((onCleanup) => {
+      if (this.hasLevelNeedle()) {
+        onCleanup(this.spectrum.subscribe());
+      }
+    });
+  }
 
   protected readonly background = computed(() => {
     const path = this.layout().background;
@@ -143,10 +167,11 @@ export class SkinnedPlayer {
           : start + length > axis.line
             ? [start, length + axis.extra]
             : [start, length];
-    // without the list: nothing of what lies below the cut
+    // without the list: hide the playlist (and everything below the cut for collapsing skins)
     const cut = this.collapsed() ? (this.layout().collapsedHeight ?? 0) : null;
+    const hideList = this.listAway() && (this.collapsed() || this.inScreenList());
     const shown = this.layout().components.filter(
-      (c) => cut === null || (c.type !== 'playlist' && c.y < cut),
+      (c) => (!hideList || c.type !== 'playlist') && (cut === null || c.y < cut),
     );
     return shown.map((component) => {
       const states = component.states;
@@ -213,17 +238,67 @@ export class SkinnedPlayer {
     return duration > 0 ? Math.min(1, Math.max(0, this.store.positionMs() / duration)) : 0;
   });
 
+  /**
+   * How far through the playlist playback has reached, 0 to 1, weighted by track durations
+   * (entries whose duration is not known yet take the average known duration, or equal weight).
+   * `null` when the playlist is empty or has no current entry.
+   */
+  private readonly playlistFraction = computed<number | null>(() => {
+    const entries = this.playlist.entries();
+    const currentId = this.playlist.currentId();
+    const index = entries.findIndex((e) => e.id === currentId);
+    if (entries.length === 0 || index < 0) {
+      return null;
+    }
+    const durations = entries.map((entry, i) => {
+      const duration = entry.meta?.durationMs ?? (i === index ? this.store.durationMs() : null);
+      return duration && duration > 0 ? duration : null;
+    });
+    const known = durations.filter((d): d is number => d !== null);
+    const fallback = known.length > 0 ? known.reduce((sum, d) => sum + d, 0) / known.length : 1;
+    const weights = durations.map((d) => d ?? fallback);
+    const total = weights.reduce((sum, w) => sum + w, 0);
+    if (total <= 0) {
+      return 0;
+    }
+    let before = 0;
+    for (let i = 0; i < index; i++) {
+      before += weights[i];
+    }
+    const inTrack = this.fraction() * weights[index];
+    return Math.min(1, Math.max(0, (before + inTrack) / total));
+  });
+
+  protected isLevelNeedle(c: SkinComponent): boolean {
+    return c.source === 'player.level';
+  }
+
   protected needleAngle(c: SkinComponent): number {
     const from = c.from ?? 0;
+    if (this.isLevelNeedle(c)) {
+      if (this.reducedMotion || !this.store.isPlaying()) {
+        return c.rest ?? from;
+      }
+      return from + ((c.to ?? from) - from) * this.spectrum.level();
+    }
     if (!this.view.seekable()) {
       return c.rest ?? from;
     }
     return from + ((c.to ?? from) - from) * this.fraction();
   }
 
-  /** Diameter of the circle a `pack` shows: from `from` to `to` as the track goes on. */
+  /**
+   * Diameter of the circle a `pack` shows: from `from` to `to` as the track or playlist
+   * (`source: "playlist.position"`) progresses.
+   */
   protected packDiameter(c: SkinComponent): number {
     const from = c.from ?? 0;
+    if (c.source === 'playlist.position') {
+      const progress = this.playlistFraction();
+      if (progress !== null) {
+        return from + ((c.to ?? from) - from) * progress;
+      }
+    }
     if (!this.view.seekable()) {
       return c.rest ?? from;
     }

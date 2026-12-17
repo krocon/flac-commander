@@ -118,9 +118,9 @@ Jeder Baustein hat `type`, `x`, `y`, `width`, `height` (CSS-Pixel, muss ganz im 
 | `playlist` | – | Die Playlist mit ihren Knöpfen. |
 | `image` | `states.normal` (Pflicht), `source` | Ein Bild ohne Funktion. Mit `"source": "track.cover"` zeigt es das Cover des laufenden Titels; das eigene Bild bleibt, wo ein Titel keines hat. |
 | `spectrum` | `color` | Balken, die der Musik folgen (ohne `color` in der Akzentfarbe). |
-| `needle` | `states.normal`, `pivotX`, `pivotY`, `from`, `to` (alle Pflicht), `rest` | Ein Bild, das sich um einen Drehpunkt dreht: bei Titelbeginn um `from` Grad, am Ende um `to` Grad (im Uhrzeigersinn, −360 bis 360), ohne Titel um `rest`. Ziehen spult; per Tastatur ein Regler (Pfeiltasten ±5 s). Beispiel: Tonarm. |
+| `needle` | `states.normal`, `pivotX`, `pivotY`, `from`, `to` (alle Pflicht), `rest`, `source` | Ein Bild, das sich um einen Drehpunkt dreht (im Uhrzeigersinn, −360 bis 360), ohne Wiedergabe/Titel um `rest`. Standard (`source`: `track.position` oder weggelassen): zeigt den Fortschritt des Titels, Ziehen spult, per Tastatur ein Regler (Pfeiltasten ±5 s; Beispiel: Tonarm). Mit `"source": "player.level"`: schlägt nach aktueller Audiosignalstärke aus (VU-Meter, rein anzeigend). |
 | `spinner` | `states.normal`, `period` (Pflicht, 500–120000 ms je Umdrehung) | Ein Bild, das sich um seine Mitte dreht, solange Musik läuft. Beispiel: Spule, Plattenetikett. Ist der Kasten nicht quadratisch, dreht sich das Bild als Kreis und wird auf den Kasten gestaucht – so sieht eine schräg fotografierte Spule aus. Mit `"source": "track.cover"` zeigt es das Cover des Titels, rund beschnitten (Vinyl). |
-| `pack` | `states.normal`, `from`, `to` (Pflicht), `rest`, `clip` | Ein rundes Bild, von dem ein Kreis um die Mitte gezeigt wird. Sein Durchmesser (CSS-Pixel, höchstens die Kastengröße) geht mit dem Fortschritt des Titels von `from` nach `to`; ohne Titel `rest`. Beispiel: das Band auf einer Spule – links `from` groß und `to` klein, rechts umgekehrt. `clip` (`{ "x", "y", "width", "height", "radius" }`, CSS-Pixel ab der linken oberen Ecke des Kastens, muss mit Größe ganz im Kasten liegen; `radius` rundet die Ecken, höchstens die halbe kürzere Seite) schneidet den Kreis zusätzlich auf ein Rechteck zu: das Fenster einer Kassette, hinter dem der Wickel verschwindet. |
+| `pack` | `states.normal`, `from`, `to` (Pflicht), `rest`, `clip`, `source` | Ein rundes Bild, von dem ein Kreis um die Mitte gezeigt wird. Sein Durchmesser (CSS-Pixel, höchstens die Kastengröße) geht mit dem Fortschritt von `from` nach `to`; ohne Titel `rest`. Standard (`source`: `track.position` oder weggelassen): Fortschritt des laufenden Titels; mit `"source": "playlist.position"`: Fortschritt über die gesamte Playlist. Beispiel: das Band auf einer Spule – links `from` groß und `to` klein, rechts umgekehrt. `clip` (`{ "x", "y", "width", "height", "radius" }`, CSS-Pixel ab der linken oberen Ecke des Kastens, muss mit Größe ganz im Kasten liegen; `radius` rundet die Ecken, höchstens die halbe kürzere Seite) schneidet den Kreis zusätzlich auf ein Rechteck zu: das Fenster einer Kassette, hinter dem der Wickel verschwindet. |
 
 **Aktionen** (`action`): `player.togglePlay`, `player.play`, `player.pause`, `player.stop`, `player.next`, `player.previous`, `player.open`,
 `player.repeat`, `player.shuffle`, `app.skins`, `app.playlist` (Titelliste aus- und einblenden, ⌘J / Strg+J), `window.playlist` (Titelliste in eigenem Fenster, ⌘L / Strg+L), `window.equalizer`, `window.library` (Bibliothek-Fenster, ⌘B / Strg+B). Es gibt keine frei definierbaren Aktionen.
@@ -182,19 +182,32 @@ gültig ist, wird beim Start ausgelassen und protokolliert.
 | **Console** (`io.github.krocon.console`) | `absolute`, 400 × 580 | heller Skin: mattes Grau, Mulden-Tasten, eine rote |
 | **Dial** (`io.github.krocon.dial`) | `absolute`, 360 × 680 | heller Skin: ein großer Drehknopf zeigt die Position und spult |
 
-Dazu kommen 24 weitere, alle `absolute` und aus demselben Generator: **Pocket**, **Keys** (Taschenrechner), **Beat**
+Dazu kommen 31 weitere, alle `absolute` und aus demselben Generator: **Pocket**, **Keys** (Taschenrechner), **Beat**
 (Drum-Machine), **Stripe** (flache Zeichnung), **Amp**, **Lever**, **Switch**, **Patch** (schlichte Fronten), **Magnet**,
-**Classic**, **Radar**, **Chrome** (Kassettengeräte), **Studio**, **Needle**, **Dub**, **Gauge** (Zeigerinstrumente; in Needle zeigt
-der Zeiger die Position und lässt sich ziehen, in Dub tun das beide Zeiger und der große Drehknopf), **Crimson**, **Nano**, **Silver** (Tonbandgeräte mit Bandwickel),
+**Classic**, **Radar**, **Chrome**, **Crystal** (Kassettengeräte; Crystal zeigt einen transparenten Hi-Res-Kassettenspieler
+im Querformat mit Metalltasten an der Oberkante, gerändeltem Seitenrad für die Bibliothek und petrolfarbener Kassette),
+**Memo** (Retro-Tischkassettenrekorder in Creme und genarbtem Kunstleder mit fünf Klaviertasten, drehenden Kassettennaben
+und beleuchteter `DUR`-Anzeige),
+**Linear** (tragbarer PCM-Feldrekorder im Hochformat mit zwei Mikrofonkapseln, beleuchtetem Matrix-Display und
+Aluminium-Tastenfeld), **Onyx** (mattschwarzer Hi-Res-Walkman mit goldenem Gehäuserahmen, OLED-Screen mit umschaltbarer
+Playlist/Albumcover-Ansicht und Touch-Deck), **Studio**, **Needle**, **Dub**, **Gauge** (Zeigerinstrumente; in Needle zeigt
+der Zeiger die Position und lässt sich ziehen, in Dub tun das beide Zeiger und der große Drehknopf), **Crimson**,
+**Field** (gebürstetes Aluminium-Miniaturtonbandgerät im Querformat mit grüner und blauer 6-Loch-Spule, nach Signalstärke
+ausschlagendem VU-Zeiger, Playlist-Bandwickeln und mechanischen Laufwerkstasten), **Master** (Hi-Fi-Studio-Tonbandgerät in gebürstetem Aluminium mit zwei drehenden
+transparenten Spulen, orangefarbener FLAC-Nabe, beleuchtetem VU-Meter und Bandzählwerk), **Ruby** (gebürstetes
+Aluminium-Miniaturtonbandgerät im Querformat mit karminroter und perlweißer 6-Loch-Spule, nach Signalstärke ausschlagendem
+VU-Zeiger, Playlist-Bandwickeln und mechanischen Laufwerkstasten), **Nano**, **Silver** (Tonbandgeräte mit Bandwickel; in
+Field, Nano und Ruby folgen die Bandwickel dem Fortschritt der Playlist und der VU-Zeiger der Signalstärke),
 **Mono**, **Split** (grafisch), **Wheel**, **Click** (Taschenplayer mit Tastenring) und **Ember** (Bernstein auf Schwarz).
-Mono, Wheel und Classic zeigen das Cover des Titels.
+Mono, Wheel, Classic und Onyx zeigen das Cover des Titels.
 
-Alle mitgelieferten Skins lassen sich nach unten aufziehen (`resize.stretchY` durch die Titelliste) und tragen
-Stichwörter. Alle außer Retro haben eine Taste, die die Titelliste aus- und einblendet (`app.playlist`), und nennen ihre
-Höhe ohne Liste (`collapsedHeight`); die Liste liegt dafür in jedem Skin unter dem Gerät, auch in Vinyl und Reel.
+Alle mitgelieferten Skins außer Retro und Onyx lassen sich nach unten aufziehen (`resize.stretchY` durch die Titelliste) und tragen
+Stichwörter. Alle außer Retro haben eine Taste, die die Titelliste aus- und einblendet (`app.playlist`); bei Skins mit
+Liste unter dem Gerät nennt `collapsedHeight` die Höhe ohne Liste, während Onyx die Titelliste direkt im OLED-Screen über dem Cover ein- und ausblendet.
 Jeder dieser Skins färbt die Titelleiste (`titleBar`) in der Farbe seiner Oberkante; der Generator liest sie aus dem
 Hintergrundbild, wenn das Design keine nennt. In den Kassetten-Skins (Tape, Deck, Meter, Ferro, Mixtape, Magnet,
-Classic, Chrome, Stripe) wandert das Band mit dem Titel von der linken auf die rechte Nabe (`pack` mit `clip`). In Reel folgt das aufgewickelte Band dem Fortschritt (`pack`).
+Classic, Chrome, Crystal, Memo, Stripe) wandert das Band mit dem Titel von der linken auf die rechte Nabe (`pack` mit
+`clip`). In Reel und Master folgt das aufgewickelte Band dem Fortschritt des Titels (`pack`), in Field, Nano und Ruby dem Fortschritt der gesamten Playlist (`pack` mit `"source": "playlist.position"`), und ihre VU-Zeiger folgen der Audiosignalstärke (`needle` mit `"source": "player.level"`).
 
 Die Grafiken aller Skins außer Retro beschreibt `scripts/make-designer-skins.mjs` als HTML und CSS; ein
 Headless-Chrome rendert sie in doppelter Auflösung, das Skript schneidet die Tasten je Zustand aus. Es sind eigene

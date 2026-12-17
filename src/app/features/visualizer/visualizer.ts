@@ -1,9 +1,6 @@
 import { Component, DestroyRef, ElementRef, inject, input, viewChild } from '@angular/core';
-import { untilDestroyed } from '../../core/backend/events';
-import { toAppError } from '../../core/errors/app-error';
-import { LogApi } from '../../core/log/log-api';
-import { PlayerApi } from '../../core/player/player-api';
 import { layoutBars } from './bars';
+import { SpectrumFeed } from './spectrum-feed';
 
 /**
  * Bars that follow the music. The levels come from the engine (a few numbers, 25 times per
@@ -32,8 +29,7 @@ export class Visualizer {
   /** Colour of the bars; without it the accent colour of the skin. */
   readonly color = input<string | null>(null);
 
-  private readonly api = inject(PlayerApi);
-  private readonly log = inject(LogApi);
+  private readonly spectrum = inject(SpectrumFeed);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
 
@@ -44,17 +40,8 @@ export class Visualizer {
     if (this.reducedMotion) {
       return;
     }
-    const destroyRef = inject(DestroyRef);
-    // subscribe first, then ask the engine to analyse; stop asking when this goes away
-    untilDestroyed(
-      this.api.onSpectrum((bands) => this.draw(bands)),
-      destroyRef,
-    )
-      .then(() => this.api.setSpectrum(true))
-      .catch((e: unknown) => this.report(e));
-    destroyRef.onDestroy(() => {
-      this.api.setSpectrum(false).catch((e: unknown) => this.report(e));
-    });
+    const stop = this.spectrum.subscribe((bands) => this.draw(bands));
+    inject(DestroyRef).onDestroy(stop);
   }
 
   private draw(levels: readonly number[]): void {
@@ -76,10 +63,5 @@ export class Visualizer {
     for (const bar of layoutBars(levels, width, height)) {
       context.fillRect(bar.x, bar.y, bar.width, bar.height);
     }
-  }
-
-  private report(e: unknown): void {
-    const error = toAppError(e);
-    this.log.error(`visualizer: ${error.code}: ${error.message}`);
   }
 }

@@ -51,6 +51,7 @@ const ICON = {
     '<g fill="currentColor"><circle cx="7" cy="9" r="2.6"/><circle cx="12" cy="15" r="2.6"/><circle cx="17" cy="8" r="2.6"/></g>',
   ),
   skins: filled('M12 3.2c3.2 3.8 5.8 7 5.8 10.2a5.8 5.8 0 0 1-11.6 0c0-3.2 2.6-6.4 5.8-10.2z'),
+  library: filled('M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z'),
   none: '',
   list: filled('M4 5.5h2.5V8H4zM9 5.5h11V8H9zM4 10.75h2.5v2.5H4zM9 10.75h11v2.5H9zM4 16h2.5v2.5H4zM9 16h11v2.5H9z'),
 };
@@ -2250,14 +2251,14 @@ const nano = skin('nano', 'Nano', 'A miniature tape recorder cut from steel, see
     { type: 'playlist', x: 18, y: 464, width: 604, height: 132 },
   ],
   packs: [
-    { name: 'tape-left', x: 56, y: 20, width: 228, height: 228, from: 226, to: 100, html: '<div class="wound"></div>' },
-    { name: 'tape-right', x: 356, y: 20, width: 228, height: 228, from: 100, to: 226, html: '<div class="wound"></div>' },
+    { name: 'tape-left', source: 'playlist.position', x: 56, y: 20, width: 228, height: 228, from: 226, to: 100, html: '<div class="wound"></div>' },
+    { name: 'tape-right', source: 'playlist.position', x: 356, y: 20, width: 228, height: 228, from: 100, to: 226, html: '<div class="wound"></div>' },
   ],
   spinners: [
     { name: 'reel-left', x: 50, y: 14, width: 240, height: 240, period: 3200, html: nanoReel(NANO_MINT) },
     { name: 'reel-right', x: 350, y: 14, width: 240, height: 240, period: 3200, html: nanoReel(NANO_RED) },
   ],
-  needles: [{ name: 'hand', x: 570, y: 346, width: 4, height: 26, pivotX: 2, pivotY: 26, from: -46, to: 46, rest: -46, html: '<div class="hand"></div>' }],
+  needles: [{ name: 'hand', source: 'player.level', x: 570, y: 346, width: 4, height: 26, pivotX: 2, pivotY: 26, from: -46, to: 46, rest: -46, html: '<div class="hand"></div>' }],
 });
 
 // ---- "Silver": a silver front, smoked reels, a badge and knurled knobs
@@ -2859,7 +2860,2749 @@ const MORE = {
   dial: { keywords: ['dial', 'knob', 'aluminium', 'light', 'minimal', 'green'], resize: { stretchY: 590 } },
 };
 
-const DESIGNS = [hifi, neon, tape, vinyl, panel, reelDeck, recorder, deck, walk, meter, ferro, mixtape, systemSkin, consoleSkin, dial, pocket, beat, stripe, amp, magnet, studio, crimson, mono, wheel, nano, silver, lever, keysSkin, split, patch, chromeSkin, switchSkin, gauge, ember, click, classic, radar, needleSkin, dub];
+// ---- "Crystal": transparent acrylic and silver cassette player with a petrol-teal Hi-Res cassette
+
+const CRYSTAL_SOURCE = join(ROOT, 'prompts', 'a_highly_detailed_photorealistic_close_up_ui_skin.png');
+
+/**
+ * Prepares the processed artwork pieces of "Crystal" from the source PNG into `work`:
+ *   - `chassis.png`: exterior white background and bottom shadow removed cleanly; top push buttons
+ *     and right knurled wheel lifted out so they depress into the body; placeholder label text
+ *     erased along the diagonal glass reflection; tape window cleared to brushed silver; dark
+ *     hub cavities opened behind the spinning 6-tooth cogs while keeping the fixed chrome pins.
+ *   - `top-btn-0..3.png`, `side-knob.png`: the lifted metallic hardware controls.
+ *   - `hub-left.png`, `hub-right.png`: annular 6-tooth cassette hub cogs.
+ */
+function prepareCrystalAssets(work) {
+  const orig = decodePng(readFileSync(CRYSTAL_SOURCE));
+  const W = orig.width;
+  const H = orig.height;
+  const chassis = { width: W, height: H, pixels: Buffer.from(orig.pixels) };
+  const get = (img, x, y) => {
+    const cx = Math.max(0, Math.min(W - 1, Math.round(x)));
+    const cy = Math.max(0, Math.min(H - 1, Math.round(y)));
+    const i = (cy * W + cx) * 4;
+    return [img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], img.pixels[i + 3]];
+  };
+  const set = (img, x, y, r, g, b, a = 255) => {
+    const i = (y * W + x) * 4;
+    img.pixels[i] = r;
+    img.pixels[i + 1] = g;
+    img.pixels[i + 2] = b;
+    img.pixels[i + 3] = a;
+  };
+
+  // 1. Exterior white background + bottom drop-shadow-on-white alpha mask (flood-fill from borders)
+  const bg = new Uint8Array(W * H);
+  const q = [];
+  const isBg = (x, y) => {
+    if (y >= 988) return true;
+    if (y > 963) {
+      if (x < 46 && Math.hypot(x - 46, y - 963) > 24.5) return true;
+      if (x > 1459 && Math.hypot(x - 1459, y - 963) > 24.5) return true;
+    }
+    const i = (y * W + x) * 4;
+    return orig.pixels[i] >= 242 && orig.pixels[i + 1] >= 242 && orig.pixels[i + 2] >= 242;
+  };
+  const push = (x, y) => {
+    const idx = y * W + x;
+    if (!bg[idx] && isBg(x, y)) {
+      bg[idx] = 1;
+      q.push(idx);
+    }
+  };
+  for (let x = 0; x < W; x++) {
+    push(x, 0);
+    push(x, H - 1);
+  }
+  for (let y = 0; y < H; y++) {
+    push(0, y);
+    push(W - 1, y);
+  }
+  for (let head = 0; head < q.length; head++) {
+    const idx = q[head];
+    const x = idx % W;
+    const y = (idx - x) / W;
+    if (x > 0) push(x - 1, y);
+    if (x < W - 1) push(x + 1, y);
+    if (y > 0) push(x, y - 1);
+    if (y < H - 1) push(x, y + 1);
+  }
+  const distToBg = new Uint8Array(W * H).fill(255);
+  for (let i = 0; i < W * H; i++) if (bg[i]) distToBg[i] = 0;
+  for (let pass = 1; pass <= 2; pass++) {
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const idx = y * W + x;
+        if (distToBg[idx] === 255 && (distToBg[idx - 1] === pass - 1 || distToBg[idx + 1] === pass - 1 || distToBg[idx - W] === pass - 1 || distToBg[idx + W] === pass - 1)) {
+          distToBg[idx] = pass;
+        }
+      }
+    }
+  }
+  // Apply smooth defringed alpha to a copy that still holds the top buttons & right knob
+  for (let i = 0; i < W * H; i++) {
+    const d = distToBg[i];
+    if (d === 0) {
+      chassis.pixels[i * 4 + 3] = 0;
+    } else if (d === 1) {
+      const p = i * 4;
+      const lum = (chassis.pixels[p] + chassis.pixels[p + 1] + chassis.pixels[p + 2]) / 3;
+      const cov = Math.max(0.15, Math.min(1, (255 - lum) / 70));
+      chassis.pixels[p + 3] = Math.round(cov * 215);
+      chassis.pixels[p] = Math.round(chassis.pixels[p] * 0.85);
+      chassis.pixels[p + 1] = Math.round(chassis.pixels[p + 1] * 0.85);
+      chassis.pixels[p + 2] = Math.round(chassis.pixels[p + 2] * 0.85);
+    }
+  }
+
+  // 2. Lift the 4 machined aluminum top push buttons & the right knurled wheel before removing them from chassis
+  const topBoxes = [
+    [367, 10, 170, 49],
+    [556, 10, 184, 49],
+    [762, 10, 180, 49],
+    [963, 10, 171, 49],
+  ];
+  topBoxes.forEach(([x, y, w, h], i) => {
+    writeFileSync(join(work, `top-btn-${i}.png`), cut(chassis, x, y, w, h, true));
+  });
+  const knobBox = [1483, 233, 44, 151];
+  writeFileSync(join(work, 'side-knob.png'), cut(chassis, knobBox[0], knobBox[1], knobBox[2], knobBox[3], true));
+
+  // Clear lifted hardware controls from chassis (above top rim y=57, and right of chassis wall x=1483)
+  for (let y = 0; y < 57; y++) {
+    for (let x = 0; x < W; x++) chassis.pixels[(y * W + x) * 4 + 3] = 0;
+  }
+  for (let y = 225; y < 392; y++) {
+    for (let x = 1484; x < W; x++) chassis.pixels[(y * W + x) * 4 + 3] = 0;
+  }
+
+  // 3. Extract the two rotating annular 6-tooth hubs (r=21.5..62.5) & open clean dark cavities behind them
+  const hubs = [
+    { file: 'hub-left.png', cx: 500.0, cy: 605.5, angle: Math.PI / 6 },
+    { file: 'hub-right.png', cx: 1000.0, cy: 605.5, angle: 0 },
+  ];
+  const rOuter = 62.5;
+  const rInner = 21.5;
+  const hubSize = 132;
+  const half = hubSize / 2;
+  for (const h of hubs) {
+    const img = { width: hubSize, height: hubSize, pixels: Buffer.alloc(hubSize * hubSize * 4, 0) };
+    // Source both cogs from the glare-free right hub so the left hub has no rotating glare streak
+    const srcCx = 1000.0;
+    const srcCy = 605.5;
+    const cos = Math.cos(h.angle);
+    const sin = Math.sin(h.angle);
+    for (let y = 0; y < hubSize; y++) {
+      for (let x = 0; x < hubSize; x++) {
+        const dx = x + 0.5 - half;
+        const dy = y + 0.5 - half;
+        const r = Math.hypot(dx, dy);
+        if (r > rOuter + 1.5 || r < rInner - 1.5) continue;
+        const rx = dx * cos - dy * sin;
+        const ry = dx * sin + dy * cos;
+        const [cr, cg, cb] = get(orig, srcCx + rx, srcCy + ry);
+        let a = 1;
+        if (r > rOuter - 1.5) a = Math.min(a, Math.max(0, (rOuter + 0.5 - r) / 2));
+        if (r < rInner + 1.5) a = Math.min(a, Math.max(0, (r - (rInner - 0.5)) / 2));
+        const idx = (y * hubSize + x) * 4;
+        img.pixels[idx] = cr;
+        img.pixels[idx + 1] = cg;
+        img.pixels[idx + 2] = cb;
+        img.pixels[idx + 3] = Math.round(a * 255);
+      }
+    }
+    writeFileSync(join(work, h.file), cut(img, 0, 0, hubSize, hubSize, true));
+
+    // Paint clean dark recessed hub cavity behind the rotating teeth (r=22.5..61.5) so stationary teeth never ghost
+    for (let y = Math.floor(h.cy - 64); y <= Math.ceil(h.cy + 64); y++) {
+      for (let x = Math.floor(h.cx - 64); x <= Math.ceil(h.cx + 64); x++) {
+        const r = Math.hypot(x - h.cx, y - h.cy);
+        if (r > 22.5 && r < 61.5) {
+          const edge = Math.min(r - 22.5, 61.5 - r);
+          const f = Math.min(1, edge / 2.5);
+          const o = get(chassis, x, y);
+          set(chassis, x, y, Math.round(o[0] * (1 - f) + 20 * f), Math.round(o[1] * (1 - f) + 24 * f), Math.round(o[2] * (1 - f) + 28 * f), 255);
+        }
+      }
+    }
+  }
+
+  // 4. Erase baked-in placeholder cassette label text smoothly along the diagonal glass glare slope (-0.5556)
+  const SLOPE = -0.5556;
+  const eraseTeal = (x1, x2, y1, y2) => {
+    const cleanTop = 710;
+    const cleanBot = 824;
+    for (let y = y1; y <= y2; y++) {
+      const t = Math.max(0, Math.min(1, (y - cleanTop) / (cleanBot - cleanTop)));
+      const rowOff = (y - y1) % 12;
+      for (let x = x1; x <= x2; x++) {
+        const sy1 = cleanTop + rowOff;
+        const sx1 = x + (sy1 - y) * SLOPE;
+        const sy2 = cleanBot + rowOff;
+        const sx2 = x + (sy2 - y) * SLOPE;
+        const c1 = get(orig, sx1, sy1);
+        const c2 = get(orig, sx2, sy2);
+        let r = Math.round(c1[0] * (1 - t) + c2[0] * t);
+        let g = Math.round(c1[1] * (1 - t) + c2[1] * t);
+        let b = Math.round(c1[2] * (1 - t) + c2[2] * t);
+        const edge = Math.min(x - x1, x2 - x, y - y1, y2 - y);
+        if (edge < 3) {
+          const f = (edge + 1) / 4;
+          const o = get(orig, x, y);
+          r = Math.round(o[0] * (1 - f) + r * f);
+          g = Math.round(o[1] * (1 - f) + g * f);
+          b = Math.round(o[2] * (1 - f) + b * f);
+        }
+        set(chassis, x, y, r, g, b, 255);
+      }
+    }
+  };
+  eraseTeal(290, 1095, 725, 767); // "French Music | France Travel Video | Uplifting Instrumental"
+  eraseTeal(290, 520, 781, 820);  // "Visual Melodies"
+  eraseTeal(1112, 1245, 781, 820); // "PCAS-3447"
+
+  // 5. Clear inner cassette tape window to smooth brushed metallic silver interior (keeping curved white flanges)
+  for (let y = 544; y <= 680; y++) {
+    // subtle deterministic horizontal brushed grain (zero Moire!)
+    const hGrain = (((y * 2654435761) >>> 24) % 7) - 3;
+    for (let x = 626; x <= 869; x++) {
+      const dL = Math.hypot(x - 500.5, y - 603.2);
+      const dR = Math.hypot(x - 999.0, y - 602.2);
+      if (dL < 126 || dR < 126) continue;
+      const nx = (x - 748) / 120;
+      const ny = (y - 612) / 68;
+      const glow = Math.exp(-(nx * nx * 2.1 + (ny + 0.08) * (ny + 0.08) * 1.6));
+      const vShade = 1 - 0.34 * ny * ny - (ny < -0.68 ? (-ny - 0.68) * 0.95 : 0) - (ny > 0.72 ? (ny - 0.72) * 0.85 : 0);
+      const base = Math.round(Math.max(52, Math.min(234, (132 + 86 * glow) * vShade)));
+      const r = Math.max(0, Math.min(255, base - 2 + hGrain));
+      const g = Math.max(0, Math.min(255, base + hGrain));
+      const b = Math.max(0, Math.min(255, base + 5 + hGrain));
+      const f = Math.min(1, Math.min(y - 544, 680 - y) / 4, Math.min(x - 626, 869 - x) / 4, Math.min(dL - 126, dR - 126) / 3);
+      const o = get(orig, x, y);
+      set(chassis, x, y, Math.round(o[0] * (1 - f) + r * f), Math.round(o[1] * (1 - f) + g * f), Math.round(o[2] * (1 - f) + b * f), 255);
+    }
+  }
+
+  writeFileSync(join(work, 'chassis.png'), cut(chassis, 0, 0, W, H, true));
+  return { topBoxes, knobBox };
+}
+
+function crystalSkin() {
+  const k = 0.41;
+  const ox = 11;
+  const oy = 4.74;
+  const faceW = 1536 * k;
+  const faceH = 1024 * k;
+  const sx = (x) => ox + x * k;
+  const sy = (y) => oy + y * k;
+
+  return {
+    folder: 'crystal',
+    losslessWebpBackground: true,
+    prepare(work) {
+      const { topBoxes, knobBox } = prepareCrystalAssets(work);
+      const url = (name) => `url('${pathToFileURL(join(work, name)).href}')`;
+      const topBtnRule = (i, [bx, by, bw, bh], btnX, btnY) => {
+        const dx = (sx(bx) - btnX).toFixed(2);
+        const dy = (sy(by) - btnY).toFixed(2);
+        const w = (bw * k).toFixed(2);
+        const h = (bh * k).toFixed(2);
+        return `.topcap.b${i}::before { left:${dx}px; top:${dy}px; width:${w}px; height:${h}px; background-image:${url(`top-btn-${i}.png`)}; }`;
+      };
+      const topButtons = [
+        { action: 'player.previous', icon: 'previous', x: 159, y: 6, width: 73, height: 22, look: 'topcap b0' },
+        { action: 'player.togglePlay', icon: 'play', x: 237, y: 6, width: 79, height: 22, look: 'topcap b1', more: PLAY },
+        { action: 'player.stop', icon: 'stop', x: 322, y: 6, width: 77, height: 22, look: 'topcap b2' },
+        { action: 'player.next', icon: 'next', x: 404, y: 6, width: 74, height: 22, look: 'topcap b3' },
+      ];
+      const knobBtn = { action: 'window.library', icon: 'none', x: 619, y: 98, width: 20, height: 65, look: 'sideknob', more: TOGGLE };
+      const knobDx = (sx(knobBox[0]) - knobBtn.x).toFixed(2);
+      const knobDy = (sy(knobBox[1]) - knobBtn.y).toFixed(2);
+      const knobW = (knobBox[2] * k).toFixed(2);
+      const knobH = (knobBox[3] * k).toFixed(2);
+
+      // Hub spinners centered at exact (216, 253) and (421, 253), matching sx(500), sx(1000), sy(605.5)
+      const hubBox = Math.round(132 * k); // 54 px
+      const hubHalf = hubBox / 2;
+      const packs = cassettePacks({ x: 268, y: 228, width: 99, height: 55, radius: 4 }, [[216, 253], [421, 253]], 226, 124).map((p) => ({
+        ...p,
+        html: '<div class="crystal-wound"></div>',
+      }));
+
+      return {
+        ...this,
+        css: `
+          body {
+            background:
+              radial-gradient(120% 55% at 50% 0%, #20343e 0%, #16242c 62%, #111c22 100%);
+            font-family: ${HELVETICA};
+          }
+          .chassis {
+            position: absolute;
+            left: ${ox}px;
+            top: ${oy}px;
+            width: ${faceW.toFixed(2)}px;
+            height: ${faceH.toFixed(2)}px;
+            background: ${url('chassis.png')} 0 0 / 100% 100% no-repeat;
+            filter: drop-shadow(0 6px 14px rgba(0,0,0,.62)) drop-shadow(0 2px 3px rgba(0,0,0,.45));
+          }
+          .crystal-wound {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background:
+              radial-gradient(circle, transparent 0 51px, rgba(0,0,0,.55) 51px 53px, transparent 53px),
+              repeating-radial-gradient(circle, #1e2022 0 1.2px, #2b2e31 1.2px 2.4px, #191b1d 2.4px 3.4px);
+            -webkit-mask: radial-gradient(circle, transparent 0 51px, #000 51.5px);
+            mask: radial-gradient(circle, transparent 0 51px, #000 51.5px);
+          }
+          .glass-pane {
+            position: absolute;
+            inset: 0;
+            border-radius: 4px;
+            background:
+              linear-gradient(180deg, rgba(0,0,0,.44) 0%, transparent 18%, transparent 82%, rgba(0,0,0,.36) 100%),
+              linear-gradient(90deg, rgba(0,0,0,.22) 0%, transparent 7%, transparent 93%, rgba(0,0,0,.22) 100%);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(0,0,0,.22);
+          }
+          /* Top machined aluminum push buttons */
+          .btn { overflow: hidden; }
+          .topcap {
+            inset: 0 !important;
+            overflow: hidden;
+            transition: none;
+          }
+          .topcap::before {
+            content: '';
+            position: absolute;
+            background-size: 100% 100%;
+            background-repeat: no-repeat;
+          }
+          ${topButtons.map((b, i) => topBtnRule(i, topBoxes[i], b.x, b.y)).join('\n')}
+          .topcap svg {
+            position: relative;
+            z-index: 2;
+            width: 12px;
+            height: 12px;
+            margin-top: 3px;
+            color: rgba(20, 34, 42, .82);
+            filter: drop-shadow(0 .6px 0 rgba(255,255,255,.65));
+          }
+          .hover .topcap::before {
+            filter: brightness(1.13) contrast(1.04) drop-shadow(0 0 3px rgba(116,212,235,.55));
+          }
+          .hover .topcap svg { color: #0c2c38; }
+          .pressed .topcap::before {
+            transform: translateY(3.5px);
+            filter: brightness(.88) contrast(1.06);
+          }
+          .pressed .topcap svg { transform: translateY(3.5px); color: #0b222c; }
+          .active .topcap::before {
+            transform: translateY(1.5px);
+            filter: brightness(1.04);
+          }
+          .active .topcap svg { transform: translateY(1.5px); color: #0b3947; }
+          .active .topcap::after {
+            content: '';
+            position: absolute;
+            left: 10px;
+            right: 10px;
+            bottom: 0.5px;
+            height: 2.5px;
+            border-radius: 2px;
+            z-index: 3;
+            background: #74d4eb;
+            box-shadow: 0 0 7px 1.5px rgba(116,212,235,.95);
+          }
+          /* Right diamond-knurled library wheel */
+          .sideknob { inset: 0 !important; overflow: hidden; }
+          .sideknob::before {
+            content: '';
+            position: absolute;
+            left: ${knobDx}px;
+            top: ${knobDy}px;
+            width: ${knobW}px;
+            height: ${knobH}px;
+            background: ${url('side-knob.png')} 0 0 / 100% 100% no-repeat;
+          }
+          .hover .sideknob::before {
+            filter: brightness(1.14) drop-shadow(0 0 4px rgba(116,212,235,.6));
+          }
+          .pressed .sideknob::before {
+            transform: translateX(-2.5px);
+            filter: brightness(.86);
+          }
+          .active .sideknob::before {
+            filter: brightness(1.08) drop-shadow(0 0 4px rgba(116,212,235,.75));
+          }
+          .active .sideknob::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 8px;
+            bottom: 8px;
+            width: 2.5px;
+            border-radius: 2px;
+            background: #74d4eb;
+            box-shadow: 0 0 7px 1.5px rgba(116,212,235,.95);
+          }
+          /* Integrated desktop cradle dock (dead-center 20..620, flush with silver chassis walls) */
+          .dock {
+            position: absolute;
+            left: 20px;
+            top: 418px;
+            width: 600px;
+            height: 70px;
+            border-radius: 7px;
+            background:
+              linear-gradient(180deg, rgba(255,255,255,.06) 0%, transparent 40%),
+              linear-gradient(180deg, #22353f 0%, #182830 100%);
+            box-shadow:
+              inset 0 1px 0 rgba(255,255,255,.16),
+              inset 0 -1px 0 rgba(0,0,0,.55),
+              0 0 0 1px #0d181e,
+              0 3px 8px rgba(0,0,0,.45);
+          }
+          .spec-win {
+            position: absolute;
+            left: 368px;
+            top: 424px;
+            width: 130px;
+            height: 24px;
+            border-radius: 4px;
+            background:
+              linear-gradient(118deg, rgba(255,255,255,.08) 0 36%, transparent 36.4%),
+              linear-gradient(180deg, #0b161b, #112128);
+            box-shadow: inset 0 1px 4px rgba(0,0,0,.85), inset 0 0 0 1px #070e12, 0 1px 0 rgba(255,255,255,.12);
+          }
+          .readout-win {
+            position: absolute;
+            left: 220px;
+            top: 455px;
+            width: 292px;
+            height: 24px;
+            border-radius: 4px;
+            background:
+              linear-gradient(118deg, rgba(255,255,255,.05) 0 28%, transparent 28.4%),
+              #0e1b21;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,.8), inset 0 0 0 1px #070e12, 0 1px 0 rgba(255,255,255,.1);
+          }
+          .micro {
+            position: absolute;
+            font-size: 7.5px;
+            font-weight: 600;
+            letter-spacing: .14em;
+            color: #7ea3b0;
+            white-space: nowrap;
+          }
+          ${beds('#0b161b', '#0f1c22', false)}
+          .well {
+            border-radius: 7px;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,.78), 0 0 0 1px #0b151a, 0 1px 0 rgba(255,255,255,.09);
+          }
+          /* Precision machined dock utility keys */
+          .dkey {
+            inset: 2px !important;
+            border-radius: 4px;
+            color: #c8dde5;
+            background: linear-gradient(180deg, #324a56 0%, #22353f 52%, #1b2b33 100%);
+            box-shadow:
+              0 1px 2px rgba(0,0,0,.65),
+              0 0 0 1px #0d181e,
+              inset 0 1px 0 rgba(255,255,255,.22);
+          }
+          .dkey svg { width: 14px; height: 14px; }
+          .dkey.led svg { margin-top: 4px; }
+          .dkey.led::before {
+            content: '';
+            position: absolute;
+            top: 3.5px;
+            left: 50%;
+            width: 12px;
+            height: 2.5px;
+            margin-left: -6px;
+            border-radius: 2px;
+            background: #101f26;
+            box-shadow: inset 0 1px 1px rgba(0,0,0,.8);
+          }
+          .hover .dkey {
+            color: #ffffff;
+            background: linear-gradient(180deg, #3c5866 0%, #2a404c 52%, #21343d 100%);
+            box-shadow: 0 1px 3px rgba(0,0,0,.7), 0 0 0 1px #0d181e, inset 0 1px 0 rgba(255,255,255,.32);
+          }
+          .pressed .dkey {
+            color: #9ec0cc;
+            background: linear-gradient(180deg, #1a2a32 0%, #22353f 100%);
+            box-shadow: 0 0 0 1px #0a1419, inset 0 2px 4px rgba(0,0,0,.75);
+          }
+          .pressed .dkey svg { transform: translateY(1px); }
+          .active .dkey {
+            color: #74d4eb;
+            box-shadow: 0 1px 2px rgba(0,0,0,.65), 0 0 0 1px #0d181e, inset 0 1px 0 rgba(116,212,235,.32);
+          }
+          .active .dkey.led::before {
+            background: #74d4eb;
+            box-shadow: 0 0 6px 1px rgba(116,212,235,.95);
+          }
+        `,
+        art: `
+          <div class="chassis"></div>
+          <div class="dock"></div>
+          <div class="slot" style="left:30px;top:430px;width:328px;height:14px"></div>
+          <div class="spec-win"></div>
+          <div class="micro" style="left:505px;top:433px">VOL</div>
+          <div class="slot" style="left:528px;top:430px;width:82px;height:14px"></div>
+          <div class="readout-win"></div>
+          <div class="well" style="left:20px;top:496px;width:600px;height:140px"></div>
+        `,
+        buttons: [
+          ...topButtons.map((b) => button(b.action, b.icon, b.x, b.y, b.width, b.height, b.look, b.more)),
+          button(knobBtn.action, knobBtn.icon, knobBtn.x, knobBtn.y, knobBtn.width, knobBtn.height, knobBtn.look, knobBtn.more),
+          button('player.open', 'open', 30, 453, 42, 28, 'dkey'),
+          button('player.repeat', 'repeat', 76, 453, 42, 28, 'dkey led', TOGGLE),
+          button('player.shuffle', 'shuffle', 122, 453, 42, 28, 'dkey led', TOGGLE),
+          button('window.equalizer', 'equalizer', 168, 453, 42, 28, 'dkey led', TOGGLE),
+          button('app.playlist', 'list', 522, 453, 42, 28, 'dkey led', TOGGLE),
+          button('app.skins', 'skins', 568, 453, 42, 28, 'dkey'),
+        ],
+        components: [
+          // Live cassette label display (above & below the crisp white divider line at y=322)
+          { type: 'text', source: 'track.title', x: 133, y: 300, width: 314, height: 19, fontSize: 14, color: '#edf4f7' },
+          { type: 'time', source: 'position', x: 451, y: 300, width: 64, height: 19, fontSize: 13, align: 'right', color: '#edf4f7' },
+          { type: 'text', source: 'track.artist', x: 133, y: 325, width: 224, height: 17, fontSize: 12, color: '#7fd8ee' },
+          { type: 'text', source: 'player.status', x: 359, y: 325, width: 92, height: 17, fontSize: 10, align: 'right', color: '#f2cc59' },
+          { type: 'time', source: 'duration', x: 455, y: 325, width: 60, height: 17, fontSize: 12, align: 'right', color: '#9dc0cc' },
+          // Desktop cradle dock controls
+          { type: 'seekbar', x: 32, y: 433, width: 324, height: 8 },
+          { type: 'spectrum', x: 374, y: 427, width: 118, height: 18, color: '#74d4eb' },
+          { type: 'volume', x: 530, y: 433, width: 78, height: 8 },
+          { type: 'text', source: 'track.details', x: 226, y: 458, width: 280, height: 18, fontSize: 11, align: 'center', color: '#9dc0cc' },
+          { type: 'playlist', x: 24, y: 500, width: 592, height: 132 },
+        ],
+        packs,
+        spinners: [
+          { name: 'hub-left', x: 216 - hubHalf, y: 253 - hubHalf, width: hubBox, height: hubBox, period: 2600, html: `<div style="position:absolute;inset:0;background:${url('hub-left.png')} center / 100% 100% no-repeat"></div>` },
+          { name: 'hub-right', x: 421 - hubHalf, y: 253 - hubHalf, width: hubBox, height: hubBox, period: 2600, html: `<div style="position:absolute;inset:0;background:${url('hub-right.png')} center / 100% 100% no-repeat"></div>` },
+        ],
+        overlays: [
+          { name: 'window-glass', x: 267, y: 227, width: 101, height: 57, html: '<div class="glass-pane"></div>' },
+        ],
+      };
+    },
+    manifest: {
+      id: 'io.github.krocon.crystal',
+      name: 'Crystal',
+      description: 'A transparent acrylic and brushed silver portable cassette player with a petrol-teal Hi-Res cassette, machined top keys and spinning hubs.',
+      theme: theme(
+        {
+          background: '#17252d',
+          surface: '#0f1c22',
+          surfaceRaised: '#223640',
+          foreground: '#edf4f7',
+          muted: '#9dc0cc',
+          accent: '#74d4eb',
+          accentContrast: '#091c24',
+          border: '#37535f',
+          ok: '#7be0b0',
+          danger: '#ff9e96',
+          focus: '#f2cc59',
+        },
+        HELVETICA,
+        4,
+        'Menlo, Consolas, monospace',
+      ),
+    },
+    keywords: ['cassette', 'transparent', 'acrylic', 'silver', 'teal', 'hi-res', 'landscape', 'skeuomorphic'],
+    width: 640,
+    height: 648,
+    resize: { stretchY: 566 },
+    titleBar: '#152229',
+    pad: 0,
+  };
+}
+
+// ---- "Field": brushed-aluminium miniature reel-to-reel field recorder with green & blue 6-hole reels
+
+const FIELD_SOURCE = join(ROOT, 'prompts', 'nagra', 'flac-commander-reel-deck-skin.png');
+
+/**
+ * Prepares the processed artwork pieces of "Field" from the reel-deck PNG into `work`:
+ *   - `reel-left.png` (green) and `reel-right.png` (blue): the two anodized 6-hole reels with
+ *     cleanly cut transparent cutout windows so the moving brown tape pack and chassis speed
+ *     engravings show through as they spin.
+ *   - `side-dial.png`: the lifted upper green ribbed Input/Line dial on the left edge.
+ *   - `chassis.png`: exterior white background and bottom shadow removed; both reels replaced
+ *     with brushed satin aluminium (preserving the right reel's `Tape Speed ips` engravings);
+ *     static VU meter needle smoothly erased for the live draggable needle.
+ */
+function prepareFieldAssets(work) {
+  const orig = decodePng(readFileSync(FIELD_SOURCE));
+  const W = orig.width;
+  const H = orig.height;
+  const chassis = { width: W, height: H, pixels: Buffer.from(orig.pixels) };
+  const get = (img, x, y) => {
+    const cx = Math.max(0, Math.min(W - 1, Math.round(x)));
+    const cy = Math.max(0, Math.min(H - 1, Math.round(y)));
+    const i = (cy * W + cx) * 4;
+    return [img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], img.pixels[i + 3]];
+  };
+  const set = (img, x, y, r, g, b, a = 255) => {
+    const i = (y * W + x) * 4;
+    img.pixels[i] = r;
+    img.pixels[i + 1] = g;
+    img.pixels[i + 2] = b;
+    img.pixels[i + 3] = a;
+  };
+
+  // 1. Exterior white background + bottom shadow-on-white alpha mask (flood-fill from borders)
+  const bg = new Uint8Array(W * H);
+  const q = [];
+  const isBg = (x, y) => {
+    if (y >= 991) return true;
+    // Rounded bottom corners of brushed aluminium chassis (left=38, right=1500, bottom=991, r=52)
+    if (y > 939) {
+      if (x < 90 && Math.hypot(x - 90, y - 939) > 52.5) return true;
+      if (x > 1448 && Math.hypot(x - 1448, y - 939) > 52.5) return true;
+    }
+    const i = (y * W + x) * 4;
+    return orig.pixels[i] >= 240 && orig.pixels[i + 1] >= 240 && orig.pixels[i + 2] >= 240;
+  };
+  const push = (x, y) => {
+    const idx = y * W + x;
+    if (!bg[idx] && isBg(x, y)) {
+      bg[idx] = 1;
+      q.push(idx);
+    }
+  };
+  for (let x = 0; x < W; x++) {
+    push(x, 0);
+    push(x, H - 1);
+  }
+  for (let y = 0; y < H; y++) {
+    push(0, y);
+    push(W - 1, y);
+  }
+  for (let head = 0; head < q.length; head++) {
+    const idx = q[head];
+    const x = idx % W;
+    const y = (idx - x) / W;
+    if (x > 0) push(x - 1, y);
+    if (x < W - 1) push(x + 1, y);
+    if (y > 0) push(x, y - 1);
+    if (y < H - 1) push(x, y + 1);
+  }
+  const distToBg = new Uint8Array(W * H).fill(255);
+  for (let i = 0; i < W * H; i++) if (bg[i]) distToBg[i] = 0;
+  for (let pass = 1; pass <= 2; pass++) {
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const idx = y * W + x;
+        if (distToBg[idx] === 255 && (distToBg[idx - 1] === pass - 1 || distToBg[idx + 1] === pass - 1 || distToBg[idx - W] === pass - 1 || distToBg[idx + W] === pass - 1)) {
+          distToBg[idx] = pass;
+        }
+      }
+    }
+  }
+  for (let i = 0; i < W * H; i++) {
+    const d = distToBg[i];
+    if (d === 0) {
+      chassis.pixels[i * 4 + 3] = 0;
+    } else if (d === 1) {
+      const p = i * 4;
+      const lum = (chassis.pixels[p] + chassis.pixels[p + 1] + chassis.pixels[p + 2]) / 3;
+      const cov = Math.max(0.15, Math.min(1, (255 - lum) / 70));
+      chassis.pixels[p + 3] = Math.round(cov * 215);
+    }
+  }
+
+  // 2. Lift the upper green ribbed Input/Line dial on the left edge so it depresses inward cleanly
+  const dialBox = [24, 170, 22, 240];
+  writeFileSync(join(work, 'side-dial.png'), cut(chassis, dialBox[0], dialBox[1], dialBox[2], dialBox[3], true));
+  for (let y = 168; y < 414; y++) {
+    for (let x = 0; x < 43; x++) chassis.pixels[(y * W + x) * 4 + 3] = 0;
+  }
+
+  // 3. Extract both anodized 6-hole reels with transparent circular cutouts
+  const extractReel = (cx, cy, R, isFlange, file) => {
+    const sz = Math.ceil(R * 2) + 8;
+    const half = sz / 2;
+    const x0 = Math.round(cx - half);
+    const y0 = Math.round(cy - half);
+    const cand = new Uint8Array(sz * sz);
+    for (let ly = 0; ly < sz; ly++) {
+      for (let lx = 0; lx < sz; lx++) {
+        const r = Math.hypot(x0 + lx - cx, y0 + ly - cy);
+        if (r > 102 && r < R - 16 && !isFlange(get(orig, x0 + lx, y0 + ly))) cand[ly * sz + lx] = 1;
+      }
+    }
+    const holeMask = new Uint8Array(sz * sz);
+    const vis = new Uint8Array(sz * sz);
+    for (let i = 0; i < sz * sz; i++) {
+      if (!cand[i] || vis[i]) continue;
+      const hq = [i];
+      vis[i] = 1;
+      for (let h = 0; h < hq.length; h++) {
+        const idx = hq[h];
+        const lx = idx % sz;
+        const ly = (idx - lx) / sz;
+        for (const [nx, ny] of [[lx - 1, ly], [lx + 1, ly], [lx, ly - 1], [lx, ly + 1]]) {
+          if (nx >= 0 && nx < sz && ny >= 0 && ny < sz) {
+            const ni = ny * sz + nx;
+            if (cand[ni] && !vis[ni]) {
+              vis[ni] = 1;
+              hq.push(ni);
+            }
+          }
+        }
+      }
+      if (hq.length > 5000) for (const idx of hq) holeMask[idx] = 1;
+    }
+    const distHole = new Uint8Array(sz * sz).fill(255);
+    for (let i = 0; i < sz * sz; i++) if (holeMask[i]) distHole[i] = 0;
+    for (let pass = 1; pass <= 3; pass++) {
+      for (let ly = 1; ly < sz - 1; ly++) {
+        for (let lx = 1; lx < sz - 1; lx++) {
+          const idx = ly * sz + lx;
+          if (distHole[idx] === 255 && (distHole[idx - 1] === pass - 1 || distHole[idx + 1] === pass - 1 || distHole[idx - sz] === pass - 1 || distHole[idx + sz] === pass - 1)) {
+            distHole[idx] = pass;
+          }
+        }
+      }
+    }
+    const reel = { width: sz, height: sz, pixels: Buffer.alloc(sz * sz * 4, 0) };
+    for (let ly = 0; ly < sz; ly++) {
+      for (let lx = 0; lx < sz; lx++) {
+        const gx = x0 + lx;
+        const gy = y0 + ly;
+        const r = Math.hypot(gx - cx, gy - cy);
+        if (r > R + 1.5) continue;
+        const dh = distHole[ly * sz + lx];
+        if (dh === 0) continue;
+        const [cr, cg, cb] = get(orig, gx, gy);
+        let a = 1;
+        if (r > R - 1.5) a = Math.min(a, Math.max(0, (R + 0.5 - r) / 2));
+        if (dh === 1) a = Math.min(a, 0.35);
+        else if (dh === 2) a = Math.min(a, 0.8);
+        const p = (ly * sz + lx) * 4;
+        reel.pixels[p] = cr;
+        reel.pixels[p + 1] = cg;
+        reel.pixels[p + 2] = cb;
+        reel.pixels[p + 3] = Math.round(a * 255);
+      }
+    }
+    writeFileSync(join(work, file), cut(reel, 0, 0, sz, sz, true));
+    return { x0, y0, sz, holeMask };
+  };
+
+  // Warm anodized green flange (excludes the deeper teal-blue inner tape core where b >= r)
+  const isGreenFlange = ([r, g, b]) => g > r + 15 && g > b + 20 && r > b + 12;
+  const isBlueFlange = ([r, g, b]) => b > r + 35 && b > g + 8;
+  extractReel(403, 373, 310.5, isGreenFlange, 'reel-left.png');
+  const rightInfo = extractReel(1125.5, 378, 309.5, isBlueFlange, 'reel-right.png');
+
+  // 4. Reconstruct clean brushed satin aluminium underneath both reels
+  const alumColor = (x, y, cx, cy, R) => {
+    const h1 = (((y * 2654435761) >>> 24) % 9) - 4;
+    const h2 = ((((y >> 1) * 1597334677) >>> 24) % 5) - 2;
+    const gradX = -8 * ((x - 768) / 768);
+    const gradY = -10 * ((y - 360) / 500);
+    const r = Math.hypot(x - cx, y - cy);
+    const underShade = r < R ? -10 * (1 - 0.35 * (r / R)) : 0;
+    const base = 216 + gradX + gradY + underShade + h1 * 0.7 + h2 * 0.5;
+    return [
+      Math.max(0, Math.min(255, Math.round(base + 1))),
+      Math.max(0, Math.min(255, Math.round(base - 3))),
+      Math.max(0, Math.min(255, Math.round(base - 7))),
+    ];
+  };
+
+  // Left reel bay (r <= 315 eliminates the thin green outer rim completely)
+  for (let y = 52; y <= 696; y++) {
+    for (let x = 84; x <= 726; x++) {
+      const r = Math.hypot(x - 403, y - 373);
+      if (r <= 315) {
+        const [ar, ag, ab] = alumColor(x, y, 403, 373, 315);
+        const f = Math.min(1, Math.max(0, (315 - r) / 3.5));
+        const o = get(orig, x, y);
+        set(chassis, x, y, Math.round(o[0] * (1 - f) + ar * f), Math.round(o[1] * (1 - f) + ag * f), Math.round(o[2] * (1 - f) + ab * f), chassis.pixels[(y * W + x) * 4 + 3]);
+      }
+    }
+  }
+
+  // Right reel bay: replace blue spokes, inner hub/teal crescents (r <= 132) & hole-rim shadows,
+  // while preserving the authentic `Tape Speed ips` / `3 3/4` / `1 7/8` / `15/16` engravings!
+  const { x0: rx0, y0: ry0, sz: rsz, holeMask: rHole } = rightInfo;
+  const distNotHole = new Uint8Array(rsz * rsz).fill(255);
+  for (let i = 0; i < rsz * rsz; i++) if (!rHole[i]) distNotHole[i] = 0;
+  for (let pass = 1; pass <= 14; pass++) {
+    for (let ly = 1; ly < rsz - 1; ly++) {
+      for (let lx = 1; lx < rsz - 1; lx++) {
+        const idx = ly * rsz + lx;
+        if (distNotHole[idx] === 255 && (distNotHole[idx - 1] === pass - 1 || distNotHole[idx + 1] === pass - 1 || distNotHole[idx - rsz] === pass - 1 || distNotHole[idx + rsz] === pass - 1)) {
+          distNotHole[idx] = pass;
+        }
+      }
+    }
+  }
+  for (let y = 58; y <= 700; y++) {
+    for (let x = 808; x <= 1444; x++) {
+      const r = Math.hypot(x - 1125.5, y - 378);
+      if (r > 314.5) continue;
+      const lx = x - rx0;
+      const ly = y - ry0;
+      const dIn = lx >= 0 && lx < rsz && ly >= 0 && ly < rsz ? distNotHole[ly * rsz + lx] : 0;
+      const [ar, ag, ab] = alumColor(x, y, 1125.5, 378, 314.5);
+      const o = get(orig, x, y);
+      // Inside inner core radius (r <= 132), cover teal core rings cleanly with brushed aluminium
+      let fSpoke = r <= 132 ? 1 : dIn <= 4 ? 1 : dIn < 14 ? Math.max(0, (14 - dIn) / 10) : 0;
+      // Preserve crisp dark engravings/ticks inside the outer speed-scale holes even near the edge
+      const lum = (o[0] + o[1] + o[2]) / 3;
+      if (r > 132 && dIn >= 6 && lum < 115 && !(o[2] > o[0] + 25)) fSpoke *= 0.15;
+      const fOuter = Math.min(1, Math.max(0, (314.5 - r) / 3.5));
+      const f = fSpoke * fOuter;
+      if (f > 0) {
+        set(chassis, x, y, Math.round(o[0] * (1 - f) + ar * f), Math.round(o[1] * (1 - f) + ag * f), Math.round(o[2] * (1 - f) + ab * f), chassis.pixels[(y * W + x) * 4 + 3]);
+      }
+    }
+  }
+
+  // 5. Erase the static black VU meter needle smoothly via perpendicular cream-dial interpolation
+  const nx1 = 1317;
+  const ny1 = 830;
+  const nx2 = 1277;
+  const ny2 = 791;
+  const ndx = nx2 - nx1;
+  const ndy = ny2 - ny1;
+  const nlen = Math.hypot(ndx, ndy);
+  const ux = ndx / nlen;
+  const uy = ndy / nlen;
+  const pxV = -uy;
+  const pyV = ux;
+  for (let y = 784; y <= 838; y++) {
+    for (let x = 1270; x <= 1326; x++) {
+      const proj = (x - nx1) * ux + (y - ny1) * uy;
+      const perp = (x - nx1) * pxV + (y - ny1) * pyV;
+      if (proj >= -1 && proj <= nlen - 2 && Math.abs(perp) <= 7.5) {
+        const s1 = get(orig, x + pxV * 10, y + pyV * 10);
+        const s2 = get(orig, x - pxV * 10, y - pyV * 10);
+        const mix = (perp + 7.5) / 15;
+        const clean = [
+          Math.round(s2[0] * (1 - mix) + s1[0] * mix),
+          Math.round(s2[1] * (1 - mix) + s1[1] * mix),
+          Math.round(s2[2] * (1 - mix) + s1[2] * mix),
+        ];
+        const f = Math.min(1, Math.max(0, (7.5 - Math.abs(perp)) / 2.2));
+        const c = get(orig, x, y);
+        set(chassis, x, y, Math.round(c[0] * (1 - f) + clean[0] * f), Math.round(c[1] * (1 - f) + clean[1] * f), Math.round(c[2] * (1 - f) + clean[2] * f), 255);
+      }
+    }
+  }
+
+  writeFileSync(join(work, 'chassis.png'), cut(chassis, 0, 0, W, H, true));
+  return { dialBox };
+}
+
+function fieldSkin() {
+  const k = 0.41;
+  const ox = 5;
+  const oy = 5;
+  const faceW = 1536 * k;
+  const faceH = 1024 * k;
+  const sx = (x) => ox + x * k;
+  const sy = (y) => oy + y * k;
+  const INK = '#191c20';
+  const BLUE = '#00578a';
+  const GREEN = '#1c6b2d';
+  const MUTED = '#454b52';
+
+  return {
+    folder: 'field',
+    losslessWebpBackground: true,
+    prepare(work) {
+      const { dialBox } = prepareFieldAssets(work);
+      const url = (name) => `url('${pathToFileURL(join(work, name)).href}')`;
+      const dialBtn = { action: 'window.library', icon: 'none', x: 11, y: 74, width: 14, height: 100, look: 'sidedial', more: TOGGLE };
+      const dialDx = (sx(dialBox[0]) - dialBtn.x).toFixed(2);
+      const dialDy = (sy(dialBox[1]) - dialBtn.y).toFixed(2);
+      const dialW = (dialBox[2] * k).toFixed(2);
+      const dialH = (dialBox[3] * k).toFixed(2);
+
+      // Reel centers: left (170, 158), right (466, 160), matching sx(403)/sy(373) and sx(1125.5)/sy(378)
+      const reelSize = Math.round(628 * k); // 257 -> use even 256
+      const reelBox = 256;
+      const reelHalf = reelBox / 2;
+      const packBox = 236;
+      const packHalf = packBox / 2;
+
+      return {
+        ...this,
+        css: `
+          body {
+            background:
+              repeating-linear-gradient(0deg, rgba(255,255,255,.12) 0 .5px, rgba(0,0,0,.025) .5px 1px, transparent 1px 2.5px),
+              linear-gradient(180deg, #dcdee0 0%, #d2d5d8 424px, #d6d8da 100%);
+            font-family: ${HELVETICA};
+          }
+          .chassis {
+            position: absolute;
+            left: ${ox}px;
+            top: ${oy}px;
+            width: ${faceW.toFixed(2)}px;
+            height: ${faceH.toFixed(2)}px;
+            background: ${url('chassis.png')} 0 0 / 100% 100% no-repeat;
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,.32)) drop-shadow(0 1px 2px rgba(0,0,0,.28));
+          }
+          /* Concentric dark-brown magnetic tape pack with emerald inner core ring */
+          .field-tape {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background:
+              radial-gradient(circle, transparent 0 42px, #0b6e4c 42px 46px, rgba(0,0,0,.6) 46px 47.5px, transparent 47.5px),
+              repeating-radial-gradient(circle, #352014 0 1px, #4d301f 1px 2.1px, #2b190f 2.1px 3.1px);
+            -webkit-mask: radial-gradient(circle, transparent 0 41.5px, #000 42px);
+            mask: radial-gradient(circle, transparent 0 41.5px, #000 42px);
+            box-shadow: inset 0 0 10px rgba(0,0,0,.45);
+          }
+          /* Tapered black VU meter pointer needle */
+          .vu-needle {
+            position: absolute;
+            left: 50%;
+            top: 2px;
+            width: 2.2px;
+            height: 41px;
+            margin-left: -1.1px;
+            background: linear-gradient(180deg, #0d0e10 0%, #232528 85%, #111 100%);
+            clip-path: polygon(32% 0%, 68% 0%, 100% 100%, 0% 100%);
+            filter: drop-shadow(1px 1px 1.2px rgba(0,0,0,.45));
+          }
+          /* Lifted left green ribbed Input/Line dial (Library toggle) */
+          .btn { overflow: hidden; }
+          .sidedial { inset: 0 !important; overflow: hidden; }
+          .sidedial::before {
+            content: '';
+            position: absolute;
+            left: ${dialDx}px;
+            top: ${dialDy}px;
+            width: ${dialW}px;
+            height: ${dialH}px;
+            background: ${url('side-dial.png')} 0 0 / 100% 100% no-repeat;
+          }
+          .hover .sidedial::before {
+            filter: brightness(1.16) saturate(1.12) drop-shadow(0 0 3px rgba(0,87,138,.55));
+          }
+          .pressed .sidedial::before {
+            transform: translateX(2px);
+            filter: brightness(.86);
+          }
+          .active .sidedial::before {
+            filter: brightness(1.1) saturate(1.15);
+          }
+          .active .sidedial::after {
+            content: '';
+            position: absolute;
+            right: 0.5px;
+            top: 8px;
+            bottom: 8px;
+            width: 2.5px;
+            border-radius: 2px;
+            background: #0077be;
+            box-shadow: 0 0 6px 1px rgba(0,119,190,.85);
+          }
+          /* Hardware hotspot buttons on the brushed aluminium deck */
+          .hw {
+            inset: 3px !important;
+            border-radius: 6px;
+            color: rgba(25, 28, 32, .82);
+          }
+          .hw svg { width: 17px; height: 17px; filter: drop-shadow(0 .6px 0 rgba(255,255,255,.55)); }
+          .hw.round { border-radius: 50%; }
+          .hw.flywheel { inset: 5px !important; }
+          .hw.flywheel::before {
+            content: '';
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 38% 34%, #f7f8f9, #d9dcdf 70%, #c8ccd0);
+            box-shadow: inset 0 0 0 1px rgba(0,0,0,.12), 0 1px 1px rgba(255,255,255,.65);
+          }
+          .hw.flywheel svg { position: relative; z-index: 2; width: 17px; height: 17px; color: #191c20; }
+          .hw.pad { border-radius: 5px; transform: rotate(7deg); inset: 6px 5px !important; }
+          .hw.pad svg { width: 15px; height: 15px; color: rgba(242, 240, 232, .88); filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+          .hw.head1 { transform: rotate(-9deg); inset: 6px 7px !important; }
+          .hw.head2 { transform: rotate(-22deg); inset: 7px 8px !important; }
+          .hw.slider { inset: 4px 5px !important; border-radius: 4px; align-items: end; padding-bottom: 13px; }
+          .hw.slider svg { width: 13px; height: 13px; color: rgba(25, 28, 32, .72); }
+          .hover .hw {
+            backdrop-filter: brightness(1.14) saturate(1.08);
+            box-shadow: 0 0 0 1.5px rgba(255,255,255,.85), 0 0 5px 1px rgba(0,87,138,.45);
+          }
+          .hover .hw.pad {
+            backdrop-filter: brightness(1.3);
+            box-shadow: 0 0 0 1.5px rgba(255,255,255,.55);
+          }
+          .pressed .hw {
+            backdrop-filter: brightness(.84);
+            box-shadow: inset 0 1px 4px rgba(0,0,0,.35);
+          }
+          .pressed .hw svg { transform: translateY(1px); }
+          .active .hw.flywheel {
+            backdrop-filter: brightness(1.08);
+            box-shadow: 0 0 0 2px #0077be, 0 0 5px 1px rgba(0,119,190,.65);
+          }
+          .active .hw.flywheel svg { color: #004e7d; }
+          .active .hw.slider {
+            box-shadow: inset 0 0 0 1.5px rgba(0,119,190,.75);
+          }
+          .active .hw.slider svg { color: #00578a; }
+          .active .hw.slider::before {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            margin-left: -3px;
+            border-radius: 50%;
+            background: #0082cf;
+            box-shadow: 0 0 5px 1.5px rgba(0,130,207,.85);
+          }
+          /* Flush Swiss brushed-aluminium console dock (20..620) */
+          .dock {
+            position: absolute;
+            left: 20px;
+            top: 420px;
+            width: 600px;
+            height: 76px;
+            border-radius: 6px;
+            background:
+              repeating-linear-gradient(0deg, rgba(255,255,255,.16) 0 .5px, rgba(0,0,0,.03) .5px 1px, transparent 1px 2.5px),
+              linear-gradient(180deg, #e8eaec 0%, #d4d7da 100%);
+            box-shadow:
+              inset 0 1px 0 #ffffff,
+              inset 0 -1px 0 rgba(0,0,0,.22),
+              0 0 0 1px #8c9197,
+              0 2px 5px rgba(0,0,0,.18);
+          }
+          .display-bar {
+            position: absolute;
+            left: 28px;
+            top: 426px;
+            width: 584px;
+            height: 32px;
+            border-radius: 3px;
+            background: linear-gradient(180deg, #f5f3ec, #efede4);
+            box-shadow: inset 0 1px 3px rgba(0,0,0,.28), inset 0 0 0 1px #9da2a8, 0 1px 0 #ffffff;
+          }
+          .micro {
+            position: absolute;
+            font-size: 7.5px;
+            font-weight: 700;
+            letter-spacing: .12em;
+            color: #454b52;
+            text-shadow: 0 1px 0 rgba(255,255,255,.75);
+            white-space: nowrap;
+          }
+          ${beds('#a8adb3', '#f2f0e8', true)}
+          .well {
+            border-radius: 6px;
+            box-shadow: inset 0 1px 4px rgba(0,0,0,.25), 0 0 0 1px #8c9197, 0 1px 0 #ffffff;
+          }
+          /* Brushed-aluminium Swiss dock push-keys */
+          .skey {
+            inset: 2px !important;
+            border-radius: 3px;
+            color: #25292e;
+            background: linear-gradient(180deg, #f7f8f9 0%, #d9dcdf 58%, #cfd3d7 100%);
+            box-shadow:
+              0 1px 2px rgba(0,0,0,.38),
+              0 0 0 1px #7d838a,
+              inset 0 1px 0 #ffffff;
+          }
+          .skey svg { width: 14px; height: 14px; }
+          .skey.led svg { margin-top: 4px; }
+          .skey.led::before {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 50%;
+            width: 12px;
+            height: 2.5px;
+            margin-left: -6px;
+            border-radius: 2px;
+            background: #9aa0a6;
+            box-shadow: inset 0 1px 1px rgba(0,0,0,.45);
+          }
+          .hover .skey {
+            color: #000;
+            background: linear-gradient(180deg, #ffffff 0%, #e4e7ea 60%, #dadde0 100%);
+          }
+          .pressed .skey {
+            background: linear-gradient(180deg, #c6cacf 0%, #dce0e3 100%);
+            box-shadow: 0 0 0 1px #6e747b, inset 0 2px 3px rgba(0,0,0,.32);
+          }
+          .pressed .skey svg { transform: translateY(1px); }
+          .active .skey {
+            color: ${BLUE};
+            box-shadow: 0 1px 2px rgba(0,0,0,.38), 0 0 0 1px ${BLUE}, inset 0 1px 0 #ffffff;
+          }
+          .active .skey.led::before {
+            background: #0082cf;
+            box-shadow: 0 0 5px 1px rgba(0,130,207,.8);
+          }
+        `,
+        art: `
+          <div class="chassis"></div>
+          <div class="dock"></div>
+          <div class="display-bar"></div>
+          <div class="slot" style="left:28px;top:470px;width:268px;height:14px"></div>
+          <div class="micro" style="left:304px;top:473px">VOL</div>
+          <div class="slot" style="left:328px;top:470px;width:96px;height:14px"></div>
+          <div class="well" style="left:20px;top:504px;width:600px;height:140px"></div>
+        `,
+        buttons: [
+          // Hardware controls directly on the brushed-aluminium reel-to-reel deck
+          button('player.open', 'none', 38, 311, 56, 56, 'hw round'),
+          button('player.stop', 'stop', 129, 325, 72, 50, 'hw pad'),
+          button('player.previous', 'previous', 217, 306, 64, 68, 'hw head1'),
+          button('player.next', 'next', 293, 285, 66, 68, 'hw head2'),
+          button('player.togglePlay', 'play', 417, 295, 60, 60, 'hw round flywheel', PLAY),
+          button('window.equalizer', 'equalizer', 303, 42, 34, 118, 'hw slider', TOGGLE),
+          button(dialBtn.action, dialBtn.icon, dialBtn.x, dialBtn.y, dialBtn.width, dialBtn.height, dialBtn.look, dialBtn.more),
+          // Swiss brushed-aluminium utility keys in the console dock
+          button('player.repeat', 'repeat', 432, 463, 42, 28, 'skey led', TOGGLE),
+          button('player.shuffle', 'shuffle', 478, 463, 42, 28, 'skey led', TOGGLE),
+          button('app.playlist', 'list', 524, 463, 42, 28, 'skey led', TOGGLE),
+          button('app.skins', 'skins', 570, 463, 42, 28, 'skey'),
+        ],
+        components: [
+          // Warm-cream recessed instrument readout bar
+          { type: 'text', source: 'track.title', x: 34, y: 428, width: 340, height: 16, fontSize: 13, color: INK },
+          { type: 'spectrum', x: 382, y: 429, width: 84, height: 14, color: BLUE },
+          { type: 'time', source: 'position', x: 472, y: 428, width: 64, height: 16, fontSize: 13, align: 'right', color: INK },
+          { type: 'time', source: 'duration', x: 542, y: 428, width: 64, height: 16, fontSize: 13, align: 'right', color: MUTED },
+          { type: 'text', source: 'track.artist', x: 34, y: 443, width: 224, height: 14, fontSize: 11, color: BLUE },
+          { type: 'text', source: 'track.details', x: 262, y: 443, width: 170, height: 14, fontSize: 10, align: 'right', color: MUTED },
+          { type: 'text', source: 'player.status', x: 438, y: 443, width: 168, height: 14, fontSize: 10, align: 'right', color: GREEN },
+          // Sliders & playlist
+          { type: 'seekbar', x: 30, y: 473, width: 264, height: 8 },
+          { type: 'volume', x: 330, y: 473, width: 92, height: 8 },
+          { type: 'playlist', x: 24, y: 508, width: 592, height: 132 },
+        ],
+        packs: [
+          { name: 'tape-left', source: 'playlist.position', x: 170 - packHalf, y: 158 - packHalf, width: packBox, height: packBox, from: packBox, to: 104, html: '<div class="field-tape"></div>' },
+          { name: 'tape-right', source: 'playlist.position', x: 466 - packHalf, y: 160 - packHalf, width: packBox, height: packBox, from: 104, to: packBox, html: '<div class="field-tape"></div>' },
+        ],
+        spinners: [
+          { name: 'reel-left', x: 170 - reelHalf, y: 158 - reelHalf, width: reelBox, height: reelBox, period: 3200, html: `<div style="position:absolute;inset:0;background:${url('reel-left.png')} center / 100% 100% no-repeat"></div>` },
+          { name: 'reel-right', x: 466 - reelHalf, y: 160 - reelHalf, width: reelBox, height: reelBox, period: 3200, html: `<div style="position:absolute;inset:0;background:${url('reel-right.png')} center / 100% 100% no-repeat"></div>` },
+        ],
+        needles: [
+          { name: 'pointer', source: 'player.level', x: 551, y: 315, width: 10, height: 48, pivotX: 5, pivotY: 44, from: -48, to: 46, rest: -48, html: '<div class="vu-needle"></div>' },
+        ],
+      };
+    },
+    manifest: {
+      id: 'io.github.krocon.field',
+      name: 'Field',
+      description: 'A brushed-aluminium miniature reel-to-reel field recorder with spinning green and blue 6-hole reels, a live VU meter needle and mechanical transport controls.',
+      theme: theme(
+        {
+          background: '#d6d8da',
+          surface: '#f2f0e8',
+          surfaceRaised: '#ffffff',
+          foreground: INK,
+          muted: MUTED,
+          accent: BLUE,
+          accentContrast: '#ffffff',
+          border: '#7d838a',
+          ok: GREEN,
+          danger: '#9c1f1a',
+          focus: BLUE,
+        },
+        HELVETICA,
+        2,
+        'Menlo, Consolas, monospace',
+      ),
+    },
+    keywords: ['reel', 'tape machine', 'aluminium', 'field recorder', 'light', 'meter', 'needle', 'landscape', 'skeuomorphic'],
+    width: 640,
+    height: 656,
+    resize: { stretchY: 574 },
+    titleBar: '#dcdee0',
+    pad: 0,
+  };
+}
+
+// ---- "Linear": dual-mic handheld Linear PCM recorder (PCM-D100 style)
+
+const LINEAR_SOURCE = join(ROOT, 'prompts', 'pcm100', 'flac-commander-handheld-recorder-skin.png');
+
+/** Removes the exterior white background + bottom shadow of a portrait PNG cleanly via border flood-fill. */
+function cutoutWhiteBg(srcFile, bottomCutY, cornerR, leftX, rightX) {
+  const orig = decodePng(readFileSync(srcFile));
+  const W = orig.width;
+  const H = orig.height;
+  const out = { width: W, height: H, pixels: Buffer.from(orig.pixels) };
+  const bg = new Uint8Array(W * H);
+  const q = [];
+  const isBg = (x, y) => {
+    if (bottomCutY && y >= bottomCutY) return true;
+    if (bottomCutY && cornerR && y > bottomCutY - cornerR) {
+      if (x < leftX + cornerR && Math.hypot(x - (leftX + cornerR), y - (bottomCutY - cornerR)) > cornerR + 0.5) return true;
+      if (x > rightX - cornerR && Math.hypot(x - (rightX - cornerR), y - (bottomCutY - cornerR)) > cornerR + 0.5) return true;
+    }
+    const i = (y * W + x) * 4;
+    return orig.pixels[i] >= 242 && orig.pixels[i + 1] >= 242 && orig.pixels[i + 2] >= 242;
+  };
+  const push = (x, y) => {
+    const idx = y * W + x;
+    if (!bg[idx] && isBg(x, y)) {
+      bg[idx] = 1;
+      q.push(idx);
+    }
+  };
+  for (let x = 0; x < W; x++) {
+    push(x, 0);
+    push(x, H - 1);
+  }
+  for (let y = 0; y < H; y++) {
+    push(0, y);
+    push(W - 1, y);
+  }
+  for (let head = 0; head < q.length; head++) {
+    const idx = q[head];
+    const x = idx % W;
+    const y = (idx - x) / W;
+    if (x > 0) push(x - 1, y);
+    if (x < W - 1) push(x + 1, y);
+    if (y > 0) push(x, y - 1);
+    if (y < H - 1) push(x, y + 1);
+  }
+  const dist = new Uint8Array(W * H).fill(255);
+  for (let i = 0; i < W * H; i++) if (bg[i]) dist[i] = 0;
+  for (let pass = 1; pass <= 2; pass++) {
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const idx = y * W + x;
+        if (dist[idx] === 255 && (dist[idx - 1] === pass - 1 || dist[idx + 1] === pass - 1 || dist[idx - W] === pass - 1 || dist[idx + W] === pass - 1)) {
+          dist[idx] = pass;
+        }
+      }
+    }
+  }
+  for (let i = 0; i < W * H; i++) {
+    const d = dist[i];
+    if (d === 0) out.pixels[i * 4 + 3] = 0;
+    else if (d === 1) {
+      const p = i * 4;
+      const lum = (out.pixels[p] + out.pixels[p + 1] + out.pixels[p + 2]) / 3;
+      out.pixels[p + 3] = Math.round(Math.max(0.15, Math.min(1, (255 - lum) / 70)) * 215);
+    }
+  }
+  return out;
+}
+
+function linearSkin() {
+  const k = 0.38;
+  const ox = -30;
+  const oy = 1;
+  const faceW = 1024 * k;
+  const faceH = 1536 * k;
+  const sx = (x) => Math.round(ox + x * k);
+  const sy = (y) => Math.round(oy + y * k);
+  const box = (x, y, w, h) => ({ x: sx(x), y: sy(y), width: Math.round(w * k), height: Math.round(h * k) });
+  const round = (cx, cy, d) => box(cx - d / 2, cy - d / 2, d, d);
+  const INK = '#141920';
+  const MUTED = '#3c4854';
+  const RED = '#b81d18';
+  const lcd = box(252, 578, 512, 302);
+  const on = (x, y, w, h) => ({ x: lcd.x + x, y: lcd.y + y, width: w, height: h });
+
+  return {
+    folder: 'linear',
+    losslessWebpBackground: true,
+    prepare(work) {
+      const body = cutoutWhiteBg(LINEAR_SOURCE, 1514, 72, 134, 876);
+      writeFileSync(join(work, 'chassis.png'), cut(body, 0, 0, body.width, body.height, true));
+      const url = (name) => `url('${pathToFileURL(join(work, name)).href}')`;
+      const key = (action, icon, at, look, more = {}) => button(action, icon, at.x - 3, at.y - 3, at.width + 6, at.height + 6, look, more);
+      return {
+        ...this,
+        css: `
+          body {
+            background:
+              repeating-linear-gradient(0deg, rgba(255,255,255,.15) 0 .5px, rgba(0,0,0,.025) .5px 1px, transparent 1px 2.5px),
+              linear-gradient(180deg, #e7eaee 0%, #dce0e5 590px, #dfe3e8 100%);
+            font-family: ${HELVETICA};
+          }
+          .chassis {
+            position: absolute;
+            left: ${ox}px;
+            top: ${oy}px;
+            width: ${faceW.toFixed(2)}px;
+            height: ${faceH.toFixed(2)}px;
+            background: ${url('chassis.png')} 0 0 / 100% 100% no-repeat;
+            filter: drop-shadow(0 6px 12px rgba(0,0,0,.35)) drop-shadow(0 2px 3px rgba(0,0,0,.25));
+          }
+          .lcd {
+            position: absolute;
+            left: ${lcd.x}px;
+            top: ${lcd.y}px;
+            width: ${lcd.width}px;
+            height: ${lcd.height}px;
+            border-radius: 3px;
+            background: linear-gradient(180deg, #dee7f0 0%, #cedae4 100%);
+            box-shadow: inset 0 1px 5px rgba(0,0,0,.35), 0 0 0 1px #0f1318;
+            overflow: hidden;
+          }
+          .lcd-bar {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 20px;
+            background: linear-gradient(180deg, #273746, #1c2a36);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+          }
+          .lcd-lbl {
+            position: absolute;
+            font: 700 7px ${HELVETICA};
+            letter-spacing: .06em;
+            color: ${INK};
+          }
+          .lcd-bar-lbl {
+            position: absolute;
+            left: 6px;
+            bottom: 5px;
+            font: 700 7.5px ${HELVETICA};
+            letter-spacing: .08em;
+            color: #c5d6e6;
+          }
+          ${beds('#9da5ae', '#d6e1ea', true)}
+          .well {
+            border-radius: 6px;
+            box-shadow: inset 0 1px 4px rgba(0,0,0,.3), 0 0 0 1px #8c949d, 0 1px 0 #ffffff;
+          }
+          .hot { inset: 3px !important; border-radius: 6px; color: rgba(235,242,248,.85); }
+          .hot.round { border-radius: 50%; }
+          .hot svg { width: 12px; height: 12px; }
+          .hover .hot {
+            backdrop-filter: brightness(1.32) saturate(1.1);
+            box-shadow: 0 0 0 1.5px rgba(255,255,255,.8), 0 0 6px 1px rgba(255,255,255,.35);
+          }
+          .pressed .hot {
+            backdrop-filter: brightness(.72);
+            box-shadow: inset 0 1px 4px rgba(0,0,0,.6);
+          }
+          .pressed .hot svg { transform: translateY(1px); }
+          .active .hot {
+            backdrop-filter: brightness(1.18);
+            box-shadow: 0 0 0 2px #e8322a, 0 0 8px 2px rgba(232,50,42,.65);
+          }
+          .active .hot svg { color: #ff8e88; }
+        `,
+        art: `
+          <div class="chassis"></div>
+          <div class="lcd">
+            <div class="lcd-lbl" style="left:5px;top:5px">L</div>
+            <div class="lcd-lbl" style="left:5px;top:14px">R</div>
+            <div class="lcd-bar"><span class="lcd-bar-lbl">HI-RES · VOL</span></div>
+          </div>
+          <div class="well" style="left:6px;top:583px;width:336px;height:132px"></div>
+        `,
+        buttons: [
+          key('player.togglePlay', 'none', round(380, 1085, 96), 'hot round', { toggle: true }),
+          key('player.previous', 'none', box(264, 1044, 66, 82), 'hot'),
+          key('player.next', 'none', box(428, 1044, 66, 82), 'hot'),
+          key('player.pause', 'none', round(615, 1012, 92), 'hot round'),
+          key('player.stop', 'none', round(615, 1154, 92), 'hot round'),
+          key('player.open', 'none', round(755, 1012, 96), 'hot round'),
+          key('app.playlist', 'none', round(751, 1164, 86), 'hot round', TOGGLE),
+          key('app.skins', 'none', round(251, 1164, 86), 'hot round'),
+          key('player.repeat', 'repeat', round(254, 1018, 76), 'hot round', TOGGLE),
+          key('player.shuffle', 'shuffle', round(496, 1018, 76), 'hot round', TOGGLE),
+          key('window.equalizer', 'equalizer', round(496, 1162, 76), 'hot round', TOGGLE),
+          key('window.library', 'none', box(868, 636, 94, 248), 'hot', TOGGLE),
+        ],
+        components: [
+          { type: 'spectrum', ...on(16, 4, 100, 18), color: INK },
+          { type: 'text', source: 'player.status', ...on(120, 4, 70, 16), fontSize: 9, align: 'right', color: RED },
+          { type: 'time', source: 'position', ...on(6, 24, 122, 28), fontSize: 22, color: INK },
+          { type: 'time', source: 'duration', ...on(130, 32, 60, 16), fontSize: 10, align: 'right', color: MUTED },
+          { type: 'text', source: 'track.title', ...on(6, 54, 184, 15), fontSize: 11, color: INK },
+          { type: 'text', source: 'track.artist', ...on(6, 68, 110, 13), fontSize: 9, color: MUTED },
+          { type: 'text', source: 'track.details', ...on(118, 68, 72, 13), fontSize: 8, align: 'right', color: MUTED },
+          { type: 'seekbar', ...on(6, 84, 184, 7) },
+          { type: 'volume', ...on(104, 101, 86, 7) },
+          { type: 'playlist', x: 10, y: 587, width: 328, height: 124 },
+        ],
+      };
+    },
+    manifest: {
+      id: 'io.github.krocon.linear',
+      name: 'Linear',
+      description: 'A dual-microphone handheld Linear PCM recorder: backlit monochrome LCD display, red REC ring and tactile deck keys.',
+      theme: theme(
+        {
+          background: '#dfe3e8',
+          surface: '#d6e1ea',
+          surfaceRaised: '#eef3f7',
+          foreground: INK,
+          muted: MUTED,
+          accent: RED,
+          accentContrast: '#ffffff',
+          border: '#5a6570',
+          ok: '#1e6628',
+          danger: RED,
+          focus: '#144c8a',
+        },
+        HELVETICA,
+        2,
+        'Menlo, Consolas, monospace',
+      ),
+    },
+    keywords: ['recorder', 'pcm', 'handheld', 'microphones', 'lcd', 'light', 'hi-res', 'skeuomorphic'],
+    width: 348,
+    height: 722,
+    resize: { stretchY: 649 },
+    titleBar: '#e7eaee',
+    pad: 0,
+  };
+}
+
+// ---- "Onyx": milled black-aluminium and gold audiophile Hi-Res DAP with large album cover art
+
+const ONYX_SOURCE = join(ROOT, 'prompts', 'NWWM1AM2', 'flac-commander-walkman-skin.png');
+
+function onyxSkin() {
+  const k = 0.35;
+  const ox = 1.3;
+  const oy = 2;
+  const faceW = 941 * k;
+  const faceH = 1672 * k;
+  const GOLD = '#f0c864';
+  const FG = '#f2f3f5';
+  const MUTED = '#a4a8b0';
+
+  return {
+    folder: 'onyx',
+    losslessWebpBackground: true,
+    noCollapse: true,
+    prepare(work) {
+      const body = cutoutWhiteBg(ONYX_SOURCE, 1666, 66, 26, 915);
+      writeFileSync(join(work, 'chassis.png'), cut(body, 0, 0, body.width, body.height, true));
+      const url = (name) => `url('${pathToFileURL(join(work, name)).href}')`;
+      return {
+        ...this,
+        css: `
+          body {
+            background: radial-gradient(110% 45% at 50% 0%, #1d1f24 0%, #111214 68%, #0d0e10 100%);
+            font-family: ${HELVETICA};
+          }
+          .chassis {
+            position: absolute;
+            left: ${ox}px;
+            top: ${oy}px;
+            width: ${faceW.toFixed(2)}px;
+            height: ${faceH.toFixed(2)}px;
+            background: ${url('chassis.png')} 0 0 / 100% 100% no-repeat;
+            filter: drop-shadow(0 8px 16px rgba(0,0,0,.7)) drop-shadow(0 2px 4px rgba(0,0,0,.5));
+          }
+          .oled {
+            position: absolute;
+            left: 38px;
+            top: 60px;
+            width: 256px;
+            height: 445px;
+            border-radius: 3px;
+            background:
+              linear-gradient(122deg, rgba(255,255,255,.045) 0 38%, transparent 38.4%),
+              linear-gradient(180deg, #1b1c20 0%, #141518 65%, #101113 100%);
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+          }
+          .cover-frame {
+            position: absolute;
+            left: 69px;
+            top: 106px;
+            width: 194px;
+            height: 194px;
+            border-radius: 10px;
+            box-shadow: 0 8px 20px rgba(0,0,0,.65), 0 0 0 1px rgba(240,200,100,.24);
+          }
+          .cover-fallback {
+            position: absolute;
+            inset: 0;
+            border-radius: 10px;
+            background:
+              radial-gradient(circle at 50% 50%, #f0c864 0 5px, #16171a 5px 10px, transparent 10px),
+              radial-gradient(circle at 50% 50%, transparent 0 42px, rgba(240,200,100,.28) 42px 43.5px, transparent 43.5px),
+              radial-gradient(circle at 50% 50%, transparent 0 68px, rgba(240,200,100,.14) 68px 69px, transparent 69px),
+              repeating-radial-gradient(circle at 50% 50%, #1a1b1f 0 2px, #131417 2px 4px);
+            box-shadow: inset 0 0 24px rgba(0,0,0,.75);
+          }
+          .cover-fallback::after {
+            content: 'HI-RES AUDIO';
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 14px;
+            text-align: center;
+            font: 600 8px ${HELVETICA};
+            letter-spacing: .24em;
+            color: rgba(240,200,100,.72);
+          }
+          .hr-badge {
+            position: absolute;
+            right: 46px;
+            top: 309px;
+            padding: 1px 4px;
+            border: 1px solid rgba(240,200,100,.75);
+            border-radius: 2px;
+            font: 700 7.5px ${HELVETICA};
+            letter-spacing: .06em;
+            color: ${GOLD};
+          }
+          .vol-lbl {
+            position: absolute;
+            left: 84px;
+            top: 484px;
+            font: 600 7px ${HELVETICA};
+            letter-spacing: .12em;
+            color: ${MUTED};
+          }
+          .okey { inset: 2px !important; border-radius: 50%; color: #e2e4e8; }
+          .okey svg { width: 15px; height: 15px; }
+          .okey.ring { box-shadow: inset 0 0 0 1.2px rgba(255,255,255,.5); background: rgba(255,255,255,.03); }
+          .okey.ring svg { width: 17px; height: 17px; }
+          .okey.gold {
+            color: #ffffff;
+            background: radial-gradient(circle at 50% 35%, #272520, #161513);
+            box-shadow: inset 0 0 0 1.8px ${GOLD}, 0 0 10px rgba(240,200,100,.28);
+          }
+          .okey.gold svg { width: 22px; height: 22px; }
+          .okey.flat { border-radius: 6px; color: #b8bcc4; }
+          .okey.flat svg { width: 14px; height: 14px; }
+          .hover .okey { color: #ffffff; background: rgba(255,255,255,.08); }
+          .hover .okey.gold {
+            background: radial-gradient(circle at 50% 35%, #342f22, #1c1a15);
+            box-shadow: inset 0 0 0 2px #ffe08a, 0 0 12px rgba(240,200,100,.55);
+          }
+          .pressed .okey { background: rgba(255,255,255,.14); }
+          .pressed .okey svg { transform: scale(.93); }
+          .active .okey { color: ${GOLD}; }
+          .active .okey.flat { color: ${GOLD}; }
+          .active .okey.flat::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: 2px;
+            width: 12px;
+            height: 2px;
+            margin-left: -6px;
+            border-radius: 1px;
+            background: ${GOLD};
+            box-shadow: 0 0 5px rgba(240,200,100,.8);
+          }
+          .active .okey.gold {
+            color: ${GOLD};
+            box-shadow: inset 0 0 0 2px ${GOLD}, 0 0 14px rgba(240,200,100,.6);
+          }
+        `,
+        art: `
+          <div class="chassis"></div>
+          <div class="oled"></div>
+          <div class="cover-frame"></div>
+          <div class="hr-badge">HR</div>
+          <div class="vol-lbl">VOL</div>
+        `,
+        buttons: [
+          // Top OLED utility bar
+          button('app.playlist', 'list', 44, 66, 28, 28, 'okey flat', TOGGLE),
+          button('window.library', 'library', 200, 66, 28, 28, 'okey flat', TOGGLE),
+          button('window.equalizer', 'equalizer', 230, 66, 28, 28, 'okey flat', TOGGLE),
+          button('app.skins', 'skins', 260, 66, 28, 28, 'okey flat'),
+          // Signature Walkman OLED transport bar
+          button('player.repeat', 'repeat', 46, 422, 34, 34, 'okey flat', TOGGLE),
+          button('player.previous', 'previous', 88, 418, 42, 42, 'okey ring'),
+          button('player.togglePlay', 'play', 139, 412, 54, 54, 'okey gold', PLAY),
+          button('player.next', 'next', 202, 418, 42, 42, 'okey ring'),
+          button('player.shuffle', 'shuffle', 252, 422, 34, 34, 'okey flat', TOGGLE),
+          // Bottom OLED nav bar (Open + Volume + Stop)
+          button('player.open', 'open', 48, 472, 30, 28, 'okey flat'),
+          button('player.stop', 'stop', 254, 472, 30, 28, 'okey flat'),
+        ],
+        components: [
+          { type: 'text', source: 'player.status', x: 76, y: 72, width: 64, height: 16, fontSize: 9, color: GOLD },
+          { type: 'spectrum', x: 142, y: 72, width: 54, height: 15, color: GOLD },
+          { type: 'text', source: 'track.details', x: 46, y: 308, width: 214, height: 14, fontSize: 10, color: GOLD },
+          { type: 'text', source: 'track.title', x: 46, y: 326, width: 240, height: 22, fontSize: 15, align: 'center', color: FG },
+          { type: 'text', source: 'track.artist', x: 46, y: 348, width: 240, height: 17, fontSize: 12, align: 'center', color: MUTED },
+          { type: 'time', source: 'position', x: 46, y: 380, width: 60, height: 14, fontSize: 10, color: MUTED },
+          { type: 'time', source: 'duration', x: 226, y: 380, width: 60, height: 14, fontSize: 10, align: 'right', color: MUTED },
+          { type: 'seekbar', x: 46, y: 398, width: 240, height: 8 },
+          { type: 'volume', x: 108, y: 484, width: 138, height: 8 },
+          { type: 'playlist', x: 44, y: 102, width: 244, height: 200 },
+        ],
+        overlays: [
+          { name: 'cover', x: 69, y: 106, width: 194, height: 194, source: 'track.cover', html: '<div class="cover-fallback"></div>' },
+        ],
+      };
+    },
+    manifest: {
+      id: 'io.github.krocon.onyx',
+      name: 'Onyx',
+      description: 'A milled black-aluminium Hi-Res player with gold trim, an OLED screen that switches between the playlist and album cover art, and a touch deck.',
+      theme: theme(
+        {
+          background: '#111214',
+          surface: '#18191c',
+          surfaceRaised: '#26282d',
+          foreground: FG,
+          muted: MUTED,
+          accent: GOLD,
+          accentContrast: '#141108',
+          border: '#383b42',
+          ok: '#78db9e',
+          danger: '#ff948c',
+          focus: GOLD,
+        },
+        HELVETICA,
+        4,
+        'Menlo, Consolas, monospace',
+      ),
+    },
+    keywords: ['walkman', 'dap', 'hi-res', 'black', 'gold', 'dark', 'cover', 'oled', 'skeuomorphic'],
+    width: 332,
+    height: 590,
+    titleBar: '#111214',
+    pad: 0,
+  };
+}
+
+// ---- "Master": classic 1970s Hi-Fi 3001/74 stereo open-reel tape recorder
+
+const MASTER_SOURCE = join(ROOT, 'prompts', 'tonbandgeraet', 'flac-commander-tonbandgeraet-skin.png');
+
+function prepareMasterAssets(work) {
+  const orig = decodePng(readFileSync(MASTER_SOURCE));
+  const W = orig.width;
+  const H = orig.height;
+  const chassis = cutoutWhiteBg(MASTER_SOURCE, 1004, 0, 42, 1492);
+  const get = (img, x, y) => {
+    const cx = Math.max(0, Math.min(W - 1, Math.round(x)));
+    const cy = Math.max(0, Math.min(H - 1, Math.round(y)));
+    const i = (cy * W + cx) * 4;
+    return [img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], img.pixels[i + 3]];
+  };
+  const set = (img, x, y, r, g, b, a = 255) => {
+    const i = (y * W + x) * 4;
+    img.pixels[i] = r;
+    img.pixels[i + 1] = g;
+    img.pixels[i + 2] = b;
+    img.pixels[i + 3] = a;
+  };
+
+  // 1. Extract the two authentic photorealistic reel center hubs (dark left hub + bright orange FLAC right hub)
+  const extractHubDisc = (cx, cy, R, file) => {
+    const sz = Math.ceil(R * 2) + 4;
+    const half = sz / 2;
+    const disc = { width: sz, height: sz, pixels: Buffer.alloc(sz * sz * 4, 0) };
+    for (let y = 0; y < sz; y++) {
+      for (let x = 0; x < sz; x++) {
+        const dx = x + 0.5 - half;
+        const dy = y + 0.5 - half;
+        const r = Math.hypot(dx, dy);
+        if (r > R + 1.5) continue;
+        const [cr, cg, cb] = get(orig, cx + dx, cy + dy);
+        const a = r > R - 1.5 ? Math.max(0, (R + 0.5 - r) / 2) : 1;
+        const p = (y * sz + x) * 4;
+        disc.pixels[p] = cr;
+        disc.pixels[p + 1] = cg;
+        disc.pixels[p + 2] = cb;
+        disc.pixels[p + 3] = Math.round(a * 255);
+      }
+    }
+    writeFileSync(join(work, file), cut(disc, 0, 0, sz, sz, true));
+  };
+  extractHubDisc(355, 421, 74, 'hub-left.png');
+  extractHubDisc(882, 424, 88, 'hub-right.png');
+
+  // 2. Reconstruct horizontal brushed steel faceplate behind both open reels (leaving the lower black head cover intact!)
+  const steelColor = (x, y, cx, cy, R) => {
+    const h1 = (((y * 2654435761) >>> 24) % 11) - 5;
+    const h2 = ((((y >> 1) * 1597334677) >>> 24) % 7) - 3;
+    const gradX = -10 * ((x - 620) / 700);
+    const gradY = -14 * ((y - 420) / 420);
+    const r = Math.hypot(x - cx, y - cy);
+    const shade = r < R ? -8 * (1 - 0.3 * (r / R)) : 0;
+    const base = 196 + gradX + gradY + shade + h1 * 0.75 + h2 * 0.55;
+    return [
+      Math.max(0, Math.min(255, Math.round(base + 3))),
+      Math.max(0, Math.min(255, Math.round(base - 1))),
+      Math.max(0, Math.min(255, Math.round(base - 8))),
+    ];
+  };
+  // Head cover trapezoid starts around y=648..768, x=402..846; stay above y=645 around the head cover!
+  const clearReelBay = (cx, cy, R) => {
+    for (let y = Math.floor(cy - R - 4); y <= Math.ceil(cy + R + 4); y++) {
+      for (let x = Math.floor(cx - R - 4); x <= Math.ceil(cx + R + 4); x++) {
+        // Keep the top chrome lamp bar (y < 190) and bottom black FLAC COMMANDER head cover (y > 642 && x > 400 && x < 845)
+        if (y < 165 || (y > 642 && x > 400 && x < 848)) continue;
+        const r = Math.hypot(x - cx, y - cy);
+        if (r <= R + 3) {
+          const [sr, sg, sb] = steelColor(x, y, cx, cy, R);
+          const f = Math.min(1, Math.max(0, (R + 3 - r) / 5));
+          const o = get(chassis, x, y);
+          set(chassis, x, y, Math.round(o[0] * (1 - f) + sr * f), Math.round(o[1] * (1 - f) + sg * f), Math.round(o[2] * (1 - f) + sb * f), chassis.pixels[(y * W + x) * 4 + 3]);
+        }
+      }
+    }
+  };
+  clearReelBay(355, 421, 240);
+  clearReelBay(882, 424, 250);
+
+  // 3. Clean out the static "0 0 0" digits inside the mechanical tape counter drum (x=681..758, y=886..928, below "TAPE COUNTER")
+  for (let y = 886; y <= 928; y++) {
+    const ny = (y - 907) / 21;
+    const v = Math.round(14 + 14 * (1 - ny * ny));
+    for (let x = 681; x <= 758; x++) {
+      set(chassis, x, y, v, v, v, 255);
+    }
+  }
+
+  writeFileSync(join(work, 'chassis.png'), cut(chassis, 0, 0, W, H, true));
+}
+
+function masterSkin() {
+  const k = 600 / 1450; // exact 600px width across body x=42..1492 -> flush 20..620!
+  const ox = 20 - 42 * k;
+  const oy = 6 - 33 * k;
+  const faceW = 1536 * k;
+  const faceH = 1024 * k;
+  const sx = (x) => Math.round(ox + x * k);
+  const sy = (y) => Math.round(oy + y * k);
+  const box = (x1, y1, x2, y2) => ({ x: sx(x1), y: sy(y1), width: Math.max(12, sx(x2) - sx(x1)), height: Math.max(12, sy(y2) - sy(y1)) });
+  const round = (cx, cy, d) => box(cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2);
+  const AMBER = '#f0a83a';
+  const FG = '#f2ece1';
+  const MUTED = '#b4aba0';
+
+  return {
+    folder: 'master',
+    losslessWebpBackground: true,
+    prepare(work) {
+      prepareMasterAssets(work);
+      const url = (name) => `url('${pathToFileURL(join(work, name)).href}')`;
+      const key = (action, icon, at, look, more = {}) => button(action, icon, at.x - 2, at.y - 2, at.width + 4, at.height + 4, look, more);
+
+      const leftC = [sx(355), sy(421)];
+      const rightC = [sx(882), sy(424)];
+      const reelBox = 202;
+      const reelHalf = reelBox / 2;
+      const packBox = 178;
+      const packHalf = packBox / 2;
+
+      const spokeReelHtml = (hubImg, hubSize, dark) => `
+        <div class="acrylic-reel ${dark ? 'smoked' : 'clear'}">
+          <i class="sp s0"><span>FLAC</span></i>
+          <i class="sp s1"></i>
+          <i class="sp s2"></i>
+          <div class="hub-img" style="width:${hubSize}px;height:${hubSize}px;margin:${-hubSize / 2}px 0 0 ${-hubSize / 2}px;background-image:${url(hubImg)}"></div>
+        </div>`;
+
+      return {
+        ...this,
+        css: `
+          body {
+            background: linear-gradient(180deg, #1f1d1b 0%, #171614 420px, #191816 100%);
+            font-family: ${HELVETICA};
+          }
+          .chassis {
+            position: absolute;
+            left: ${ox.toFixed(2)}px;
+            top: ${oy.toFixed(2)}px;
+            width: ${faceW.toFixed(2)}px;
+            height: ${faceH.toFixed(2)}px;
+            background: ${url('chassis.png')} 0 0 / 100% 100% no-repeat;
+            filter: drop-shadow(0 6px 14px rgba(0,0,0,.65)) drop-shadow(0 2px 3px rgba(0,0,0,.45));
+          }
+          .master-tape {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background:
+              repeating-radial-gradient(circle, #331f13 0 1px, #492e1d 1px 2px, #29180e 2px 3px);
+            -webkit-mask: radial-gradient(circle, transparent 0 30px, #000 30.5px);
+            mask: radial-gradient(circle, transparent 0 30px, #000 30.5px);
+            box-shadow: inset 0 0 12px rgba(0,0,0,.55);
+          }
+          .acrylic-reel {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 4px solid rgba(255,255,255,.52);
+            box-shadow:
+              inset 0 0 0 1.5px rgba(255,255,255,.72),
+              inset 0 0 0 6px rgba(255,255,255,.1),
+              0 0 0 1px rgba(0,0,0,.35);
+          }
+          .acrylic-reel.smoked {
+            background: radial-gradient(circle, transparent 0 70%, rgba(255,255,255,.08) 92%, rgba(255,255,255,.22) 100%);
+          }
+          .acrylic-reel.clear {
+            border-color: rgba(255,244,220,.65);
+            background: radial-gradient(circle, transparent 0 70%, rgba(255,236,196,.1) 92%, rgba(255,240,206,.28) 100%);
+          }
+          .acrylic-reel .sp {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 24px;
+            height: 92px;
+            margin-left: -12px;
+            margin-top: -92px;
+            transform-origin: 50% 100%;
+            border-radius: 3px;
+            background: linear-gradient(90deg, rgba(255,255,255,.16), rgba(255,255,255,.46) 50%, rgba(255,255,255,.14));
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,.48), 0 0 2px rgba(0,0,0,.32);
+          }
+          .acrylic-reel.smoked .sp {
+            background: linear-gradient(90deg, rgba(40,42,46,.32), rgba(140,145,152,.38) 50%, rgba(30,32,36,.32));
+          }
+          .acrylic-reel .sp.s0 { transform: rotate(-68deg); }
+          .acrylic-reel .sp.s1 { transform: rotate(52deg); }
+          .acrylic-reel .sp.s2 { transform: rotate(172deg); }
+          .acrylic-reel .sp span {
+            position: absolute;
+            left: 2px;
+            right: 2px;
+            top: 18px;
+            padding: 6px 0;
+            text-align: center;
+            border-radius: 2px;
+            background: linear-gradient(#d8cfbe, #bcae98);
+            box-shadow: inset 0 0 0 1px rgba(0,0,0,.35);
+            font: 700 7px ${HELVETICA};
+            letter-spacing: .08em;
+            color: #1c1a18;
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+          }
+          .acrylic-reel .hub-img {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            border-radius: 50%;
+            background-size: 100% 100%;
+            background-repeat: no-repeat;
+            box-shadow: 0 2px 5px rgba(0,0,0,.45);
+          }
+          .vu-hand {
+            position: absolute;
+            left: 50%;
+            top: 2px;
+            width: 1.8px;
+            height: 36px;
+            margin-left: -0.9px;
+            background: linear-gradient(180deg, #b82418, #1a1512 45%);
+            filter: drop-shadow(0 1px 1px rgba(0,0,0,.5));
+          }
+          .hot { inset: 2px !important; border-radius: 4px; color: rgba(242,236,225,.85); }
+          .hot.round { border-radius: 50%; }
+          .hot.skins-knob svg { width: 12px; height: 12px; color: rgba(28,26,24,.75); }
+          .hover .hot {
+            backdrop-filter: brightness(1.22) saturate(1.1);
+            box-shadow: 0 0 0 1.5px rgba(240,168,58,.8), 0 0 6px rgba(240,168,58,.4);
+          }
+          .pressed .hot {
+            backdrop-filter: brightness(.76);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,.6);
+          }
+          .active .hot {
+            backdrop-filter: brightness(1.15);
+            box-shadow: 0 0 0 2px ${AMBER}, 0 0 8px 1px rgba(240,168,58,.7);
+          }
+          .active .hot.green {
+            box-shadow: 0 0 0 2px #7ce072, 0 0 8px 1px rgba(124,224,114,.7);
+          }
+          .dock {
+            position: absolute;
+            left: 20px;
+            top: 416px;
+            width: 600px;
+            height: 62px;
+            border-radius: 6px;
+            background: linear-gradient(180deg, #272522, #1b1917);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 1px #0d0c0b, 0 2px 6px rgba(0,0,0,.45);
+          }
+          .micro {
+            position: absolute;
+            font: 700 7.5px ${HELVETICA};
+            letter-spacing: .14em;
+            color: ${MUTED};
+          }
+          ${beds('#0e0d0c', '#121110', false)}
+          .well {
+            border-radius: 6px;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,.8), 0 0 0 1px #0d0c0b, 0 1px 0 rgba(255,255,255,.07);
+          }
+        `,
+        art: `
+          <div class="chassis"></div>
+          <div class="dock"></div>
+          <div class="slot" style="left:30px;top:457px;width:420px;height:14px"></div>
+          <div class="micro" style="left:462px;top:460px">VOL</div>
+          <div class="slot" style="left:490px;top:457px;width:120px;height:14px"></div>
+          <div class="well" style="left:20px;top:486px;width:600px;height:138px"></div>
+        `,
+        buttons: [
+          // 5 black vertical piano transport levers (bottom left)
+          key('player.previous', 'none', box(264, 832, 300, 958), 'hot'),
+          key('player.stop', 'none', box(316, 832, 352, 958), 'hot'),
+          key('player.togglePlay', 'none', box(368, 832, 405, 958), 'hot', { toggle: true }),
+          key('player.next', 'none', box(420, 832, 456, 958), 'hot'),
+          key('player.pause', 'none', box(472, 832, 508, 958), 'hot'),
+          // MONITOR green & red rocker switches
+          key('app.playlist', 'none', box(902, 850, 942, 945), 'hot green', TOGGLE),
+          key('player.open', 'none', box(958, 850, 998, 945), 'hot'),
+          // 4 gold-rimmed round knobs (EQ, Library, Shuffle, Repeat)
+          key('window.equalizer', 'none', round(1104, 892, 68), 'hot round', TOGGLE),
+          key('window.library', 'none', round(1197, 892, 68), 'hot round', TOGGLE),
+          key('player.shuffle', 'none', round(1289, 892, 68), 'hot round', TOGGLE),
+          key('player.repeat', 'none', round(1382, 892, 68), 'hot round', TOGGLE),
+          // INPUT silver rotary knob -> Skin chooser
+          key('app.skins', 'skins', round(1282, 678, 76), 'hot round skins-knob'),
+        ],
+        components: [
+          // Live mechanical tape counter drum
+          { type: 'time', source: 'position', x: sx(680), y: sy(888), width: sx(760) - sx(680), height: sy(928) - sy(888), fontSize: 10, align: 'center', color: FG },
+          // Lower console info strip
+          { type: 'text', source: 'track.title', x: 30, y: 421, width: 310, height: 18, fontSize: 13, color: FG },
+          { type: 'spectrum', x: 348, y: 423, width: 120, height: 15, color: AMBER },
+          { type: 'text', source: 'player.status', x: 474, y: 422, width: 78, height: 16, fontSize: 10, align: 'right', color: AMBER },
+          { type: 'time', source: 'duration', x: 556, y: 422, width: 54, height: 16, fontSize: 12, align: 'right', color: MUTED },
+          { type: 'text', source: 'track.artist', x: 30, y: 439, width: 280, height: 15, fontSize: 11, color: AMBER },
+          { type: 'text', source: 'track.details', x: 320, y: 439, width: 290, height: 15, fontSize: 10, align: 'right', color: MUTED },
+          { type: 'seekbar', x: 32, y: 460, width: 416, height: 8 },
+          { type: 'volume', x: 492, y: 460, width: 116, height: 8 },
+          { type: 'playlist', x: 24, y: 490, width: 592, height: 130 },
+        ],
+        packs: [
+          { name: 'tape-left', x: leftC[0] - packHalf, y: leftC[1] - packHalf, width: packBox, height: packBox, from: packBox, to: 84, html: '<div class="master-tape"></div>' },
+          { name: 'tape-right', x: rightC[0] - packHalf, y: rightC[1] - packHalf, width: packBox, height: packBox, from: 84, to: packBox, html: '<div class="master-tape"></div>' },
+        ],
+        spinners: [
+          { name: 'reel-left', x: leftC[0] - reelHalf, y: leftC[1] - reelHalf, width: reelBox, height: reelBox, period: 3200, html: spokeReelHtml('hub-left.png', 62, true) },
+          { name: 'reel-right', x: rightC[0] - reelHalf, y: rightC[1] - reelHalf, width: reelBox, height: reelBox, period: 3200, html: spokeReelHtml('hub-right.png', 74, false) },
+        ],
+        needles: [
+          { name: 'pointer', x: sx(1305) - 4, y: sy(206), width: 8, height: 42, pivotX: 4, pivotY: 38, from: -34, to: 34, rest: -34, html: '<div class="vu-hand"></div>' },
+        ],
+      };
+    },
+    manifest: {
+      id: 'io.github.krocon.master',
+      name: 'Master',
+      description: 'A 1970s brushed-steel stereo open-reel tape recorder (Hi-Fi 3001/74) with clear 3-spoke reels, an amber VU needle, a live tape counter and black piano levers.',
+      theme: theme(
+        {
+          background: '#1c1b19',
+          surface: '#121110',
+          surfaceRaised: '#2a2825',
+          foreground: FG,
+          muted: MUTED,
+          accent: AMBER,
+          accentContrast: '#1c1204',
+          border: '#4a453f',
+          ok: '#88d47e',
+          danger: '#ff8e7a',
+          focus: AMBER,
+        },
+        HELVETICA,
+        2,
+        'Menlo, Consolas, monospace',
+      ),
+    },
+    keywords: ['reel', 'tape machine', 'hi-fi', 'steel', 'amber', 'seventies', 'landscape', 'needle', 'skeuomorphic'],
+    width: 640,
+    height: 636,
+    resize: { stretchY: 556 },
+    titleBar: '#1f1d1b',
+    pad: 0,
+  };
+}
+
+// ---- "Ruby": crimson-red and pearl-white 6-hole miniature Swiss reel-to-reel field recorder (nagra2)
+
+const RUBY_SOURCE = join(ROOT, 'prompts', 'nagra2', 'flac-commander-red-reel-skin.png');
+
+function prepareRubyAssets(work) {
+  const orig = decodePng(readFileSync(RUBY_SOURCE));
+  const W = orig.width;
+  const H = orig.height;
+  const chassis = cutoutWhiteBg(RUBY_SOURCE, 998, 52, 60, 1480);
+  const get = (img, x, y) => {
+    const cx = Math.max(0, Math.min(W - 1, Math.round(x)));
+    const cy = Math.max(0, Math.min(H - 1, Math.round(y)));
+    const i = (cy * W + cx) * 4;
+    return [img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], img.pixels[i + 3]];
+  };
+  const set = (img, x, y, r, g, b, a = 255) => {
+    const i = (y * W + x) * 4;
+    img.pixels[i] = r;
+    img.pixels[i + 1] = g;
+    img.pixels[i + 2] = b;
+    img.pixels[i + 3] = a;
+  };
+
+  // 1. Lift the upper green ribbed side wheel on the left edge (x=42..66, y=194..425)
+  const dialBox = [42, 194, 24, 232];
+  writeFileSync(join(work, 'side-dial.png'), cut(chassis, dialBox[0], dialBox[1], dialBox[2], dialBox[3], true));
+  for (let y = 192; y < 428; y++) {
+    for (let x = 0; x < 62; x++) chassis.pixels[(y * W + x) * 4 + 3] = 0;
+  }
+
+  // 2. Extract both 6-hole reels (crimson red left, pearl white right) with exact anti-aliased circular cutouts
+  const extractReel = (cx, cy, R, holes, file) => {
+    const sz = Math.ceil(R * 2) + 8;
+    const half = sz / 2;
+    const x0 = Math.round(cx - half);
+    const y0 = Math.round(cy - half);
+    const reel = { width: sz, height: sz, pixels: Buffer.alloc(sz * sz * 4, 0) };
+    for (let ly = 0; ly < sz; ly++) {
+      for (let lx = 0; lx < sz; lx++) {
+        const gx = x0 + lx;
+        const gy = y0 + ly;
+        const r = Math.hypot(gx - cx, gy - cy);
+        if (r > R + 1.5) continue;
+        let a = 1;
+        if (r > R - 1.5) a = Math.min(a, Math.max(0, (R + 0.5 - r) / 2));
+        for (const [hx, hy, hr] of holes) {
+          const dh = Math.hypot(gx - hx, gy - hy) - hr;
+          if (dh <= -1) {
+            a = 0;
+            break;
+          }
+          if (dh < 1) a = Math.min(a, (dh + 1) / 2);
+        }
+        if (a <= 0) continue;
+        const [cr, cg, cb] = get(orig, gx, gy);
+        const p = (ly * sz + lx) * 4;
+        reel.pixels[p] = cr;
+        reel.pixels[p + 1] = cg;
+        reel.pixels[p + 2] = cb;
+        reel.pixels[p + 3] = Math.round(a * 255);
+      }
+    }
+    writeFileSync(join(work, file), cut(reel, 0, 0, sz, sz, true));
+  };
+
+  const redHoles = [
+    [610, 404, 83.2],
+    [499, 574.5, 84.0],
+    [291, 550, 83.2],
+    [223.5, 360, 83.2],
+    [337.5, 189.5, 83.2],
+    [543.5, 213, 83.2],
+  ];
+  const whiteHoles = [
+    [1324.5, 390.5, 83.2],
+    [1201, 555, 83.5],
+    [1003.5, 556.5, 82.8],
+    [908.5, 370, 83.5],
+    [1025.5, 206, 85.5],
+    [1225, 206, 83.5],
+  ];
+  extractReel(419, 385.5, 309, redHoles, 'reel-left.png');
+  extractReel(1117, 379.5, 319, whiteHoles, 'reel-right.png');
+
+  // 3. Reconstruct clean brushed satin aluminium deck behind both reels
+  const alumColor = (x, y, cx, cy, R) => {
+    const h1 = (((y * 2654435761) >>> 24) % 9) - 4;
+    const h2 = ((((y >> 1) * 1597334677) >>> 24) % 5) - 2;
+    const gradX = -8 * ((x - 768) / 768);
+    const gradY = -10 * ((y - 360) / 500);
+    const r = Math.hypot(x - cx, y - cy);
+    const underShade = r < R ? -10 * (1 - 0.35 * (r / R)) : 0;
+    const base = 206 + gradX + gradY + underShade + h1 * 0.7 + h2 * 0.5;
+    return [
+      Math.max(0, Math.min(255, Math.round(base + 1))),
+      Math.max(0, Math.min(255, Math.round(base - 1))),
+      Math.max(0, Math.min(255, Math.round(base - 3))),
+    ];
+  };
+  for (const [cx, cy, R] of [
+    [419, 385.5, 314],
+    [1117, 379.5, 324],
+  ]) {
+    const yMin = Math.max(0, Math.floor(cy - R - 2));
+    const yMax = Math.min(H - 1, Math.ceil(cy + R + 2));
+    const xMin = Math.max(0, Math.floor(cx - R - 2));
+    const xMax = Math.min(W - 1, Math.ceil(cx + R + 2));
+    for (let y = yMin; y <= yMax; y++) {
+      for (let x = xMin; x <= xMax; x++) {
+        const r = Math.hypot(x - cx, y - cy);
+        if (r <= R) {
+          const [ar, ag, ab] = alumColor(x, y, cx, cy, R);
+          const f = Math.min(1, Math.max(0, (R - r) / 3.5));
+          const o = get(orig, x, y);
+          set(chassis, x, y, Math.round(o[0] * (1 - f) + ar * f), Math.round(o[1] * (1 - f) + ag * f), Math.round(o[2] * (1 - f) + ab * f), chassis.pixels[(y * W + x) * 4 + 3]);
+        }
+      }
+    }
+  }
+
+  // 4. Erase the static black/red VU meter needle from the cream dial (runs from (1325,826) up-left to (1276,776))
+  const nx1 = 1326;
+  const ny1 = 826;
+  const nx2 = 1278;
+  const ny2 = 777;
+  const ndx = nx2 - nx1;
+  const ndy = ny2 - ny1;
+  const nlen = Math.hypot(ndx, ndy);
+  const ux = ndx / nlen;
+  const uy = ndy / nlen;
+  const pxV = -uy;
+  const pyV = ux;
+  for (let y = 772; y <= 832; y++) {
+    for (let x = 1272; x <= 1332; x++) {
+      const proj = (x - nx1) * ux + (y - ny1) * uy;
+      const perp = (x - nx1) * pxV + (y - ny1) * pyV;
+      if (proj >= -1 && proj <= nlen - 1 && Math.abs(perp) <= 8) {
+        const s1 = get(orig, x + pxV * 11, y + pyV * 11);
+        const s2 = get(orig, x - pxV * 11, y - pyV * 11);
+        const mix = (perp + 8) / 16;
+        const clean = [
+          Math.round(s2[0] * (1 - mix) + s1[0] * mix),
+          Math.round(s2[1] * (1 - mix) + s1[1] * mix),
+          Math.round(s2[2] * (1 - mix) + s1[2] * mix),
+        ];
+        const f = Math.min(1, Math.max(0, (8 - Math.abs(perp)) / 2.2));
+        const c = get(orig, x, y);
+        set(chassis, x, y, Math.round(c[0] * (1 - f) + clean[0] * f), Math.round(c[1] * (1 - f) + clean[1] * f), Math.round(c[2] * (1 - f) + clean[2] * f), 255);
+      }
+    }
+  }
+
+  writeFileSync(join(work, 'chassis.png'), cut(chassis, 0, 0, W, H, true));
+  return { dialBox };
+}
+
+function rubySkin() {
+  const k = 600 / 1430; // chassis walls 50..1480 -> exact 20..620!
+  const ox = 20 - 50 * k;
+  const oy = 6 - 18 * k;
+  const faceW = 1536 * k;
+  const faceH = 1024 * k;
+  const sx = (x) => ox + x * k;
+  const sy = (y) => oy + y * k;
+  const INK = '#191b1e';
+  const RED = '#a31d16';
+  const MUTED = '#464a50';
+
+  return {
+    folder: 'ruby',
+    losslessWebpBackground: true,
+    prepare(work) {
+      const { dialBox } = prepareRubyAssets(work);
+      const url = (name) => `url('${pathToFileURL(join(work, name)).href}')`;
+      const dialBtn = { action: 'window.library', icon: 'none', x: 15, y: 78, width: 14, height: 100, look: 'sidedial', more: TOGGLE };
+      const dialDx = (sx(dialBox[0]) - dialBtn.x).toFixed(2);
+      const dialDy = (sy(dialBox[1]) - dialBtn.y).toFixed(2);
+      const dialW = (dialBox[2] * k).toFixed(2);
+      const dialH = (dialBox[3] * k).toFixed(2);
+
+      const leftC = [Math.round(sx(419)), Math.round(sy(385.5))];
+      const rightC = [Math.round(sx(1117)), Math.round(sy(379.5))];
+      const leftReelBox = 260;
+      const rightReelBox = 270;
+      const packBox = 236;
+      const packHalf = packBox / 2;
+
+      return {
+        ...this,
+        css: `
+          body {
+            background:
+              repeating-linear-gradient(0deg, rgba(255,255,255,.12) 0 .5px, rgba(0,0,0,.025) .5px 1px, transparent 1px 2.5px),
+              linear-gradient(180deg, #dcdee0 0%, #d2d4d7 424px, #d6d8da 100%);
+            font-family: ${HELVETICA};
+          }
+          .chassis {
+            position: absolute;
+            left: ${ox.toFixed(2)}px;
+            top: ${oy.toFixed(2)}px;
+            width: ${faceW.toFixed(2)}px;
+            height: ${faceH.toFixed(2)}px;
+            background: ${url('chassis.png')} 0 0 / 100% 100% no-repeat;
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,.32)) drop-shadow(0 1px 2px rgba(0,0,0,.28));
+          }
+          .ruby-tape {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background:
+              radial-gradient(circle, transparent 0 42px, #0d7252 42px 46px, rgba(0,0,0,.6) 46px 47.5px, transparent 47.5px),
+              repeating-radial-gradient(circle, #191817 0 1px, #2b2927 1px 2.1px, #121110 2.1px 3.1px);
+            -webkit-mask: radial-gradient(circle, transparent 0 41.5px, #000 42px);
+            mask: radial-gradient(circle, transparent 0 41.5px, #000 42px);
+            box-shadow: inset 0 0 10px rgba(0,0,0,.5);
+          }
+          .vu-needle {
+            position: absolute;
+            left: 50%;
+            top: 2px;
+            width: 2.2px;
+            height: 41px;
+            margin-left: -1.1px;
+            background: linear-gradient(180deg, #161616 0 45%, #c9251c 45% 100%);
+            clip-path: polygon(32% 0%, 68% 0%, 100% 100%, 0% 100%);
+            filter: drop-shadow(1px 1px 1.2px rgba(0,0,0,.45));
+          }
+          .btn { overflow: hidden; }
+          .sidedial { inset: 0 !important; overflow: hidden; }
+          .sidedial::before {
+            content: '';
+            position: absolute;
+            left: ${dialDx}px;
+            top: ${dialDy}px;
+            width: ${dialW}px;
+            height: ${dialH}px;
+            background: ${url('side-dial.png')} 0 0 / 100% 100% no-repeat;
+          }
+          .hover .sidedial::before { filter: brightness(1.16) saturate(1.12); }
+          .pressed .sidedial::before { transform: translateX(2px); filter: brightness(.86); }
+          .active .sidedial::after {
+            content: '';
+            position: absolute;
+            right: 0.5px;
+            top: 8px;
+            bottom: 8px;
+            width: 2.5px;
+            border-radius: 2px;
+            background: #d92b22;
+            box-shadow: 0 0 6px 1px rgba(217,43,34,.85);
+          }
+          .hw { inset: 3px !important; border-radius: 6px; color: rgba(25,27,30,.82); }
+          .hw svg { width: 17px; height: 17px; filter: drop-shadow(0 .6px 0 rgba(255,255,255,.55)); }
+          .hw.round { border-radius: 50%; }
+          .hw.flywheel { inset: 5px !important; }
+          .hw.flywheel::before {
+            content: '';
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 38% 34%, #f7f8f9, #d9dcdf 70%, #c8ccd0);
+            box-shadow: inset 0 0 0 1px rgba(0,0,0,.12), 0 1px 1px rgba(255,255,255,.65);
+          }
+          .hw.flywheel svg { position: relative; z-index: 2; width: 17px; height: 17px; color: ${INK}; }
+          .hw.pad { border-radius: 5px; transform: rotate(7deg); inset: 6px 5px !important; }
+          .hw.pad svg { width: 15px; height: 15px; color: rgba(244,242,234,.9); filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+          .hw.head1 { transform: rotate(-9deg); inset: 6px 7px !important; }
+          .hw.head2 { transform: rotate(-22deg); inset: 7px 8px !important; }
+          .hw.slider { inset: 4px 5px !important; border-radius: 4px; align-items: end; padding-bottom: 13px; }
+          .hw.slider svg { width: 13px; height: 13px; color: rgba(25,27,30,.72); }
+          .hover .hw { backdrop-filter: brightness(1.14) saturate(1.08); box-shadow: 0 0 0 1.5px rgba(255,255,255,.85), 0 0 5px 1px rgba(163,29,22,.45); }
+          .hover .hw.pad { backdrop-filter: brightness(1.3); box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
+          .pressed .hw { backdrop-filter: brightness(.84); box-shadow: inset 0 1px 4px rgba(0,0,0,.35); }
+          .pressed .hw svg { transform: translateY(1px); }
+          .active .hw.flywheel { backdrop-filter: brightness(1.08); box-shadow: 0 0 0 2px #d92b22, 0 0 5px 1px rgba(217,43,34,.65); }
+          .active .hw.flywheel svg { color: ${RED}; }
+          .active .hw.slider { box-shadow: inset 0 0 0 1.5px rgba(217,43,34,.75); }
+          .active .hw.slider svg { color: ${RED}; }
+          .active .hw.slider::before {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            margin-left: -3px;
+            border-radius: 50%;
+            background: #e03228;
+            box-shadow: 0 0 5px 1.5px rgba(224,50,40,.85);
+          }
+          .dock {
+            position: absolute;
+            left: 20px;
+            top: 422px;
+            width: 600px;
+            height: 76px;
+            border-radius: 6px;
+            background:
+              repeating-linear-gradient(0deg, rgba(255,255,255,.16) 0 .5px, rgba(0,0,0,.03) .5px 1px, transparent 1px 2.5px),
+              linear-gradient(180deg, #e8eaec 0%, #d4d7da 100%);
+            box-shadow: inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(0,0,0,.22), 0 0 0 1px #8c9197, 0 2px 5px rgba(0,0,0,.18);
+          }
+          .display-bar {
+            position: absolute;
+            left: 28px;
+            top: 428px;
+            width: 584px;
+            height: 32px;
+            border-radius: 3px;
+            background: linear-gradient(180deg, #f7f5ee, #f0eee5);
+            box-shadow: inset 0 1px 3px rgba(0,0,0,.28), inset 0 0 0 1px #9da2a8, 0 1px 0 #ffffff;
+          }
+          .micro {
+            position: absolute;
+            font: 700 7.5px ${HELVETICA};
+            letter-spacing: .12em;
+            color: ${MUTED};
+            text-shadow: 0 1px 0 rgba(255,255,255,.75);
+          }
+          ${beds('#a8adb3', '#f4f2ea', true)}
+          .well { border-radius: 6px; box-shadow: inset 0 1px 4px rgba(0,0,0,.25), 0 0 0 1px #8c9197, 0 1px 0 #ffffff; }
+          .skey {
+            inset: 2px !important;
+            border-radius: 3px;
+            color: #25292e;
+            background: linear-gradient(180deg, #f7f8f9 0%, #d9dcdf 58%, #cfd3d7 100%);
+            box-shadow: 0 1px 2px rgba(0,0,0,.38), 0 0 0 1px #7d838a, inset 0 1px 0 #ffffff;
+          }
+          .skey svg { width: 14px; height: 14px; }
+          .skey.led svg { margin-top: 4px; }
+          .skey.led::before {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 50%;
+            width: 12px;
+            height: 2.5px;
+            margin-left: -6px;
+            border-radius: 2px;
+            background: #9aa0a6;
+            box-shadow: inset 0 1px 1px rgba(0,0,0,.45);
+          }
+          .hover .skey { color: #000; background: linear-gradient(180deg, #ffffff 0%, #e4e7ea 60%, #dadde0 100%); }
+          .pressed .skey { background: linear-gradient(180deg, #c6cacf 0%, #dce0e3 100%); box-shadow: 0 0 0 1px #6e747b, inset 0 2px 3px rgba(0,0,0,.32); }
+          .pressed .skey svg { transform: translateY(1px); }
+          .active .skey { color: ${RED}; box-shadow: 0 1px 2px rgba(0,0,0,.38), 0 0 0 1px ${RED}, inset 0 1px 0 #ffffff; }
+          .active .skey.led::before { background: #e03228; box-shadow: 0 0 5px 1px rgba(224,50,40,.8); }
+        `,
+        art: `
+          <div class="chassis"></div>
+          <div class="dock"></div>
+          <div class="display-bar"></div>
+          <div class="slot" style="left:28px;top:472px;width:268px;height:14px"></div>
+          <div class="micro" style="left:304px;top:475px">VOL</div>
+          <div class="slot" style="left:328px;top:472px;width:96px;height:14px"></div>
+          <div class="well" style="left:20px;top:506px;width:600px;height:140px"></div>
+        `,
+        buttons: [
+          button('player.open', 'none', 34, 308, 56, 56, 'hw round'),
+          button('player.stop', 'stop', 126, 326, 72, 50, 'hw pad'),
+          button('player.previous', 'previous', 216, 309, 64, 68, 'hw head1'),
+          button('player.next', 'next', 292, 289, 66, 68, 'hw head2'),
+          button('player.togglePlay', 'play', 422, 297, 60, 60, 'hw round flywheel', PLAY),
+          button('window.equalizer', 'equalizer', 303, 40, 34, 118, 'hw slider', TOGGLE),
+          button(dialBtn.action, dialBtn.icon, dialBtn.x, dialBtn.y, dialBtn.width, dialBtn.height, dialBtn.look, dialBtn.more),
+          button('player.repeat', 'repeat', 432, 465, 42, 28, 'skey led', TOGGLE),
+          button('player.shuffle', 'shuffle', 478, 465, 42, 28, 'skey led', TOGGLE),
+          button('app.playlist', 'list', 524, 465, 42, 28, 'skey led', TOGGLE),
+          button('app.skins', 'skins', 570, 465, 42, 28, 'skey'),
+        ],
+        components: [
+          { type: 'text', source: 'track.title', x: 34, y: 430, width: 340, height: 16, fontSize: 13, color: INK },
+          { type: 'spectrum', x: 382, y: 431, width: 84, height: 14, color: RED },
+          { type: 'time', source: 'position', x: 472, y: 430, width: 64, height: 16, fontSize: 13, align: 'right', color: INK },
+          { type: 'time', source: 'duration', x: 542, y: 430, width: 64, height: 16, fontSize: 13, align: 'right', color: MUTED },
+          { type: 'text', source: 'track.artist', x: 34, y: 445, width: 224, height: 14, fontSize: 11, color: RED },
+          { type: 'text', source: 'track.details', x: 262, y: 445, width: 170, height: 14, fontSize: 10, align: 'right', color: MUTED },
+          { type: 'text', source: 'player.status', x: 438, y: 445, width: 168, height: 14, fontSize: 10, align: 'right', color: '#14622b' },
+          { type: 'seekbar', x: 30, y: 475, width: 264, height: 8 },
+          { type: 'volume', x: 330, y: 475, width: 92, height: 8 },
+          { type: 'playlist', x: 24, y: 510, width: 592, height: 132 },
+        ],
+        packs: [
+          { name: 'tape-left', source: 'playlist.position', x: leftC[0] - packHalf, y: leftC[1] - packHalf, width: packBox, height: packBox, from: packBox, to: 104, html: '<div class="ruby-tape"></div>' },
+          { name: 'tape-right', source: 'playlist.position', x: rightC[0] - packHalf, y: rightC[1] - packHalf, width: packBox, height: packBox, from: 104, to: packBox, html: '<div class="ruby-tape"></div>' },
+        ],
+        spinners: [
+          { name: 'reel-left', x: leftC[0] - leftReelBox / 2, y: leftC[1] - leftReelBox / 2, width: leftReelBox, height: leftReelBox, period: 3200, html: `<div style="position:absolute;inset:0;background:${url('reel-left.png')} center / 100% 100% no-repeat"></div>` },
+          { name: 'reel-right', x: rightC[0] - rightReelBox / 2, y: rightC[1] - rightReelBox / 2, width: rightReelBox, height: rightReelBox, period: 3200, html: `<div style="position:absolute;inset:0;background:${url('reel-right.png')} center / 100% 100% no-repeat"></div>` },
+        ],
+        needles: [
+          { name: 'pointer', source: 'player.level', x: Math.round(sx(1339)) - 5, y: Math.round(sy(842)) - 44, width: 10, height: 48, pivotX: 5, pivotY: 44, from: -46, to: 46, rest: -46, html: '<div class="vu-needle"></div>' },
+        ],
+      };
+    },
+    manifest: {
+      id: 'io.github.krocon.ruby',
+      name: 'Ruby',
+      description: 'A brushed-aluminium miniature reel-to-reel recorder with crimson-red and pearl-white 6-hole reels, a red-tipped live VU meter needle and mechanical transport controls.',
+      theme: theme(
+        {
+          background: '#d6d8da',
+          surface: '#f4f2ea',
+          surfaceRaised: '#ffffff',
+          foreground: INK,
+          muted: MUTED,
+          accent: RED,
+          accentContrast: '#ffffff',
+          border: '#7d838a',
+          ok: '#14622b',
+          danger: RED,
+          focus: '#145299',
+        },
+        HELVETICA,
+        2,
+        'Menlo, Consolas, monospace',
+      ),
+    },
+    keywords: ['reel', 'tape machine', 'red', 'white', 'aluminium', 'light', 'meter', 'needle', 'landscape', 'skeuomorphic'],
+    width: 640,
+    height: 658,
+    resize: { stretchY: 576 },
+    titleBar: '#dcdee0',
+    pad: 0,
+  };
+}
+
+// ---- "Memo": retro cream & pebble-leather portable shoebox cassette recorder with 5 tactile piano keys (cplayer)
+
+const MEMO_SOURCE = join(ROOT, 'prompts', 'cplayer', 'flac-commander-cplayer-skin.png');
+
+function prepareMemoAssets(work) {
+  const orig = decodePng(readFileSync(MEMO_SOURCE));
+  const W = orig.width;
+  const H = orig.height;
+  const chassis = { width: W, height: H, pixels: Buffer.from(orig.pixels) };
+  const get = (img, x, y) => {
+    const cx = Math.max(0, Math.min(W - 1, Math.round(x)));
+    const cy = Math.max(0, Math.min(H - 1, Math.round(y)));
+    const i = (cy * W + cx) * 4;
+    return [img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], img.pixels[i + 3]];
+  };
+  const set = (img, x, y, r, g, b, a = 255) => {
+    const i = (y * W + x) * 4;
+    img.pixels[i] = r;
+    img.pixels[i + 1] = g;
+    img.pixels[i + 2] = b;
+    img.pixels[i + 3] = a;
+  };
+
+  // 1. Erase baked-in placeholder label texts ("24-Feb-2021-10:59:55.flac" & "00:03") preserving paper shading & glass glare
+  const erasePaper = (x1, x2, y1, y2, leftRefX, rightRefX) => {
+    for (let y = y1; y <= y2; y++) {
+      const cL = get(orig, leftRefX, y);
+      const cR = get(orig, rightRefX, y);
+      for (let x = x1; x <= x2; x++) {
+        const t = (x - x1) / Math.max(1, x2 - x1);
+        const r = Math.round(cL[0] * (1 - t) + cR[0] * t);
+        const g = Math.round(cL[1] * (1 - t) + cR[1] * t);
+        const b = Math.round(cL[2] * (1 - t) + cR[2] * t);
+        const edge = Math.min(x - x1, x2 - x, y - y1, y2 - y);
+        const f = edge < 3 ? (edge + 1) / 4 : 1;
+        const o = get(orig, x, y);
+        set(chassis, x, y, Math.round(o[0] * (1 - f) + r * f), Math.round(o[1] * (1 - f) + g * f), Math.round(o[2] * (1 - f) + b * f), 255);
+      }
+    }
+  };
+  erasePaper(406, 920, 187, 232, 386, 936);
+  erasePaper(588, 722, 248, 286, 560, 745);
+
+  // 2. Extract both 6-tooth cassette hubs (annular ring r=18..61, keeping fixed center chrome pins stationary)
+  const hubSize = 128;
+  const half = hubSize / 2;
+  for (const h of [
+    { file: 'hub-left.png', cx: 404.8, cy: 418.4, angle: Math.PI / 6 },
+    { file: 'hub-right.png', cx: 906.1, cy: 417.7, angle: 0 },
+  ]) {
+    const img = { width: hubSize, height: hubSize, pixels: Buffer.alloc(hubSize * hubSize * 4, 0) };
+    const cos = Math.cos(h.angle);
+    const sin = Math.sin(h.angle);
+    for (let y = 0; y < hubSize; y++) {
+      for (let x = 0; x < hubSize; x++) {
+        const dx = x + 0.5 - half;
+        const dy = y + 0.5 - half;
+        const r = Math.hypot(dx, dy);
+        if (r > 62.5 || r < 16.5) continue;
+        const rx = dx * cos - dy * sin;
+        const ry = dx * sin + dy * cos;
+        const [cr, cg, cb] = get(orig, 906.1 + rx, 417.7 + ry);
+        let a = 1;
+        if (r > 60) a = Math.min(a, Math.max(0, (62 - r) / 2));
+        if (r < 19) a = Math.min(a, Math.max(0, (r - 17) / 2));
+        const p = (y * hubSize + x) * 4;
+        img.pixels[p] = cr;
+        img.pixels[p + 1] = cg;
+        img.pixels[p + 2] = cb;
+        img.pixels[p + 3] = Math.round(a * 255);
+      }
+    }
+    writeFileSync(join(work, h.file), cut(img, 0, 0, hubSize, hubSize, true));
+    for (let y = Math.floor(h.cy - 62); y <= Math.ceil(h.cy + 62); y++) {
+      for (let x = Math.floor(h.cx - 62); x <= Math.ceil(h.cx + 62); x++) {
+        const r = Math.hypot(x - h.cx, y - h.cy);
+        if (r > 19 && r < 60) {
+          const f = Math.min(1, Math.min(r - 19, 60 - r) / 2.5);
+          const o = get(chassis, x, y);
+          set(chassis, x, y, Math.round(o[0] * (1 - f) + 18 * f), Math.round(o[1] * (1 - f) + 20 * f), Math.round(o[2] * (1 - f) + 22 * f), 255);
+        }
+      }
+    }
+  }
+
+  // 3. Clear central tape window interior (x=514..796, y=354..484) to brushed satin silver cavity
+  for (let y = 354; y <= 484; y++) {
+    const hG = (((y * 2654435761) >>> 24) % 7) - 3;
+    for (let x = 514; x <= 796; x++) {
+      const nx = (x - 655) / 140;
+      const ny = (y - 419) / 65;
+      const glow = Math.exp(-(nx * nx * 1.6 + ny * ny * 1.4));
+      const vShade = 1 - 0.36 * ny * ny - (ny < -0.68 ? (-ny - 0.68) * 0.9 : 0);
+      const base = Math.round(Math.max(48, Math.min(220, (124 + 68 * glow) * vShade)));
+      const f = Math.min(1, Math.min(y - 354, 484 - y) / 4, Math.min(x - 514, 796 - x) / 4);
+      const o = get(orig, x, y);
+      set(chassis, x, y, Math.round(o[0] * (1 - f) + (base + hG) * f), Math.round(o[1] * (1 - f) + (base + hG) * f), Math.round(o[2] * (1 - f) + (base + 2 + hG) * f), 255);
+    }
+  }
+
+  writeFileSync(join(work, 'chassis.png'), cut(chassis, 0, 0, W, H, false));
+}
+
+function memoSkin() {
+  const k = 440 / 1312; // full-bleed 440 × 402 shoebox pebble-leather cassette deck
+  const faceW = 440;
+  const faceH = Math.round(1199 * k); // 402
+  const sx = (x) => Math.round(x * k);
+  const sy = (y) => Math.round(y * k);
+  const box = (x1, y1, x2, y2) => ({ x: sx(x1), y: sy(y1), width: Math.max(12, sx(x2) - sx(x1)), height: Math.max(12, sy(y2) - sy(y1)) });
+  const INK = '#16181a';
+  const MUTED = '#4a4e52';
+  const RED = '#9e1c18';
+
+  return {
+    folder: 'memo',
+    losslessWebpBackground: true,
+    prepare(work) {
+      prepareMemoAssets(work);
+      const url = (name) => `url('${pathToFileURL(join(work, name)).href}')`;
+      const leftC = [sx(404.8), sy(418.4)];
+      const rightC = [sx(906.1), sy(417.7)];
+      const hubBox = 42;
+      const hubHalf = hubBox / 2;
+      const packs = cassettePacks({ x: sx(514), y: sy(354), width: sx(796) - sx(514), height: sy(484) - sy(354), radius: 2 }, [leftC, rightC], 216, 108).map((p) => ({
+        ...p,
+        html: '<div class="memo-tape"></div>',
+      }));
+      const pkey = (action, icon, x1, x2, look, more = {}) => {
+        const b = box(x1, 862, x2, 1112);
+        return button(action, icon, b.x, b.y, b.width, b.height, look, more);
+      };
+
+      return {
+        ...this,
+        css: `
+          body {
+            background:
+              radial-gradient(circle, rgba(255,255,255,.045) .6px, transparent 1px) 0 0 / 3px 3px,
+              radial-gradient(circle, rgba(0,0,0,.4) .6px, transparent 1px) 1.5px 1.5px / 3px 3px,
+              linear-gradient(180deg, #2b2d2f 0%, #232527 402px, #2b2d2f 100%);
+            font-family: ${HELVETICA};
+          }
+          .chassis {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: ${faceW}px;
+            height: ${faceH}px;
+            background: ${url('chassis.png')} 0 0 / 100% 100% no-repeat;
+            box-shadow: 0 2px 6px rgba(0,0,0,.75);
+          }
+          .memo-tape {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: repeating-radial-gradient(circle, #3d281b 0 1px, #513726 1px 2.1px, #312016 2.1px 3.1px);
+            -webkit-mask: radial-gradient(circle, transparent 0 36px, #000 36.5px);
+            mask: radial-gradient(circle, transparent 0 36px, #000 36.5px);
+          }
+          /* Tape window glass with iconic white progress arrow */
+          .memo-glass {
+            position: absolute;
+            inset: 0;
+            background:
+              linear-gradient(124deg, rgba(255,255,255,.16) 0 55%, transparent 55.4%),
+              linear-gradient(180deg, rgba(0,0,0,.44) 0%, transparent 22%, transparent 80%, rgba(0,0,0,.32) 100%);
+          }
+          .memo-glass svg {
+            position: absolute;
+            left: 16px;
+            bottom: 5px;
+            width: 62px;
+            height: 14px;
+            color: rgba(255,255,255,.88);
+            filter: drop-shadow(0 1px 1px rgba(0,0,0,.55));
+          }
+          /* Backlit vintage pale-silver DUR counter LCD pill (dark ink = WCAG AA on light surface!) */
+          .dur-lcd {
+            position: absolute;
+            left: ${sx(978)}px;
+            top: ${sy(683)}px;
+            width: ${sx(1190) - sx(978)}px;
+            height: ${sy(747) - sy(683)}px;
+            border-radius: 9px;
+            background: linear-gradient(180deg, #e2e6df 0%, #d4dad1 100%);
+            box-shadow: inset 0 1px 4px rgba(0,0,0,.5), 0 0 0 2px #16181a;
+          }
+          /* Sculpted tactile piano keys */
+          .pkey { inset: 1px !important; border-radius: 4px; color: rgba(242,240,234,.75); }
+          .pkey svg { width: 16px; height: 16px; margin-top: -8px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.65)); }
+          .hover .pkey {
+            backdrop-filter: brightness(1.16);
+            color: #ffffff;
+            box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35);
+          }
+          .pressed .pkey {
+            backdrop-filter: brightness(.78);
+            box-shadow: inset 0 4px 10px rgba(0,0,0,.65);
+          }
+          .pressed .pkey svg { transform: translateY(3px); }
+          .active .pkey {
+            backdrop-filter: brightness(.92);
+            color: #ff9a92;
+            box-shadow: inset 0 3px 0 #e0362b, inset 0 4px 8px rgba(0,0,0,.55);
+          }
+          /* Top-left perforated metal speaker grille -> EQ */
+          .grille-btn { inset: 2px !important; border-radius: 7px; }
+          .hover .grille-btn { backdrop-filter: brightness(1.12); box-shadow: 0 0 0 1.5px rgba(255,255,255,.7); }
+          .pressed .grille-btn { backdrop-filter: brightness(.85); }
+          .active .grille-btn { box-shadow: 0 0 0 2px #c8251e, 0 0 6px rgba(200,37,30,.6); }
+          /* Sleek cream console strip below the pebble-leather deck */
+          .console {
+            position: absolute;
+            left: 14px;
+            top: 408px;
+            width: 412px;
+            height: 62px;
+            border-radius: 6px;
+            background: linear-gradient(180deg, #efeee7 0%, #dedcd3 100%);
+            box-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px #141618, 0 2px 5px rgba(0,0,0,.45);
+          }
+          .micro { position: absolute; font: 700 7px ${HELVETICA}; letter-spacing: .12em; color: ${MUTED}; }
+          ${beds('#b8b6ad', '#ecebe4', true)}
+          .well { border-radius: 6px; box-shadow: inset 0 1px 4px rgba(0,0,0,.35), 0 0 0 1px #141618; }
+          .mkey {
+            inset: 1.5px !important;
+            border-radius: 3px;
+            color: #202224;
+            background: linear-gradient(180deg, #f8f7f2 0%, #dcdad1 100%);
+            box-shadow: 0 1px 1.5px rgba(0,0,0,.4), 0 0 0 1px #8a887f, inset 0 1px 0 #ffffff;
+          }
+          .mkey svg { width: 12px; height: 12px; }
+          .mkey.led svg { margin-top: 3px; }
+          .mkey.led::before {
+            content: '';
+            position: absolute;
+            top: 2.5px;
+            left: 50%;
+            width: 10px;
+            height: 2px;
+            margin-left: -5px;
+            border-radius: 1px;
+            background: #a09e95;
+          }
+          .hover .mkey { background: linear-gradient(180deg, #ffffff 0%, #e7e5dc 100%); }
+          .pressed .mkey { background: linear-gradient(180deg, #cbc9c0 0%, #e0ded5 100%); box-shadow: 0 0 0 1px #6e6c64, inset 0 1px 3px rgba(0,0,0,.3); }
+          .active .mkey { color: ${RED}; box-shadow: 0 1px 1.5px rgba(0,0,0,.4), 0 0 0 1px ${RED}, inset 0 1px 0 #ffffff; }
+          .active .mkey.led::before { background: #d4261f; box-shadow: 0 0 4px rgba(212,38,31,.8); }
+        `,
+        art: `
+          <div class="chassis"></div>
+          <div class="dur-lcd"></div>
+          <div class="console"></div>
+          <div class="slot" style="left:22px;top:415px;width:214px;height:13px"></div>
+          <div class="micro" style="left:322px;top:418px">VOL</div>
+          <div class="slot" style="left:344px;top:415px;width:74px;height:13px"></div>
+          <div class="well" style="left:14px;top:478px;width:412px;height:136px"></div>
+        `,
+        buttons: [
+          // 5 big sculpted tactile piano keys (REC=open, PLAY, STOP, REW=prev, LOAD=next)
+          pkey('player.open', 'open', 118, 320, 'pkey'),
+          pkey('player.togglePlay', 'play', 340, 538, 'pkey', PLAY),
+          pkey('player.stop', 'stop', 558, 756, 'pkey'),
+          pkey('player.previous', 'previous', 776, 974, 'pkey'),
+          pkey('player.next', 'next', 992, 1192, 'pkey'),
+          // Top-left perforated metal speaker grille -> Equalizer
+          button('window.equalizer', 'none', sx(150), sy(690), sx(268) - sx(150), sy(796) - sy(690), 'grille-btn', TOGGLE),
+          // 5 cream micro-keys in the console strip
+          button('player.repeat', 'repeat', 22, 437, 34, 26, 'mkey led', TOGGLE),
+          button('player.shuffle', 'shuffle', 59, 437, 34, 26, 'mkey led', TOGGLE),
+          button('window.library', 'library', 96, 437, 34, 26, 'mkey led', TOGGLE),
+          button('app.playlist', 'list', 347, 437, 34, 26, 'mkey led', TOGGLE),
+          button('app.skins', 'skins', 384, 437, 34, 26, 'mkey'),
+        ],
+        components: [
+          // White cassette paper label readouts (above & below the black rule)
+          { type: 'text', source: 'track.title', x: 84, y: 63, width: 300, height: 16, fontSize: 12, align: 'center', color: INK },
+          { type: 'text', source: 'track.artist', x: 84, y: 82, width: 176, height: 14, fontSize: 10, color: MUTED },
+          { type: 'time', source: 'position', x: 262, y: 82, width: 58, height: 14, fontSize: 11, align: 'center', color: INK },
+          { type: 'text', source: 'player.status', x: 322, y: 82, width: 62, height: 14, fontSize: 9, align: 'right', color: RED },
+          // Backlit DUR counter LCD pill
+          { type: 'time', source: 'duration', x: sx(982), y: sy(686), width: sx(1186) - sx(982), height: sy(744) - sy(686), fontSize: 12, align: 'center', color: INK },
+          // Console strip controls
+          { type: 'seekbar', x: 24, y: 418, width: 210, height: 7 },
+          { type: 'spectrum', x: 244, y: 415, width: 70, height: 13, color: RED },
+          { type: 'volume', x: 346, y: 418, width: 70, height: 7 },
+          { type: 'text', source: 'track.details', x: 134, y: 442, width: 208, height: 16, fontSize: 10, align: 'center', color: MUTED },
+          { type: 'playlist', x: 18, y: 482, width: 404, height: 128 },
+        ],
+        packs,
+        spinners: [
+          { name: 'hub-left', x: leftC[0] - hubHalf, y: leftC[1] - hubHalf, width: hubBox, height: hubBox, period: 2600, html: `<div style="position:absolute;inset:0;background:${url('hub-left.png')} center / 100% 100% no-repeat"></div>` },
+          { name: 'hub-right', x: rightC[0] - hubHalf, y: rightC[1] - hubHalf, width: hubBox, height: hubBox, period: 2600, html: `<div style="position:absolute;inset:0;background:${url('hub-right.png')} center / 100% 100% no-repeat"></div>` },
+        ],
+        overlays: [
+          {
+            name: 'window-glass',
+            x: sx(512),
+            y: sy(352),
+            width: sx(798) - sx(512),
+            height: sy(486) - sy(352),
+            html: '<div class="memo-glass"><svg viewBox="0 0 64 14"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M2 5h42V2l17 5-17 5V9H2z"/></svg></div>',
+          },
+        ],
+      };
+    },
+    manifest: {
+      id: 'io.github.krocon.memo',
+      name: 'Memo',
+      description: 'A retro cream and pebble-leather shoebox cassette recorder with five sculpted piano keys, spinning hubs, a backlit duration counter and a paper cassette label.',
+      theme: theme(
+        {
+          background: '#dcdad1',
+          surface: '#ecebe4',
+          surfaceRaised: '#ffffff',
+          foreground: INK,
+          muted: MUTED,
+          accent: RED,
+          accentContrast: '#ffffff',
+          border: '#7d7b73',
+          ok: '#18632d',
+          danger: RED,
+          focus: '#145299',
+        },
+        HELVETICA,
+        2,
+        'Menlo, Consolas, monospace',
+      ),
+    },
+    keywords: ['cassette', 'shoebox', 'piano keys', 'cream', 'leather', 'red', 'retro', 'skeuomorphic'],
+    width: 440,
+    height: 626,
+    resize: { stretchY: 546 },
+    titleBar: '#2b2d2f',
+    pad: 0,
+  };
+}
+
+const DESIGNS = [hifi, neon, tape, vinyl, panel, reelDeck, recorder, deck, walk, meter, ferro, mixtape, systemSkin, consoleSkin, dial, pocket, beat, stripe, amp, magnet, studio, crimson, mono, wheel, nano, silver, lever, keysSkin, split, patch, chromeSkin, switchSkin, gauge, ember, click, classic, radar, needleSkin, dub, ...(existsSync(CRYSTAL_SOURCE) ? [crystalSkin()] : []), ...(existsSync(FIELD_SOURCE) ? [fieldSkin()] : []), ...(existsSync(LINEAR_SOURCE) ? [linearSkin()] : []), ...(existsSync(ONYX_SOURCE) ? [onyxSkin()] : []), ...(existsSync(MASTER_SOURCE) ? [masterSkin()] : []), ...(existsSync(RUBY_SOURCE) ? [rubySkin()] : []), ...(existsSync(MEMO_SOURCE) ? [memoSkin()] : [])];
 
 // ---------------------------------------------------------------- rendering
 
@@ -3080,6 +5823,7 @@ function topEdgeColour(image) {
 
 function build(design, mockDir) {
   const work = mkdtempSync(join(tmpdir(), 'fc-skin-'));
+  if (design.prepare) design = design.prepare(work);
   const out = design.out ?? join(ROOT, 'skins', design.folder);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(join(out, 'assets'), { recursive: true });
@@ -3088,12 +5832,19 @@ function build(design, mockDir) {
   const whole = (image) => cut(image, 0, 0, image.width, image.height);
 
   const background = shot('none');
-  writeFileSync(join(out, 'assets/background.png'), whole(background));
+  const bgPng = join(out, 'assets/background.png');
+  writeFileSync(bgPng, whole(background));
+  let backgroundFile = 'assets/background.png';
+  if (design.losslessWebpBackground && CWEBP) {
+    execFileSync(CWEBP, ['-quiet', '-lossless', '-z', '9', bgPng, '-o', join(out, 'assets/background.webp')]);
+    rmSync(bgPng);
+    backgroundFile = 'assets/background.webp';
+  }
   // the title bar takes the colour of the top edge of the body, unless the design names one
   const titleBar = design.titleBar ?? topEdgeColour(background);
 
-  // without its track list a skin ends just above it
-  const list = design.components.find((c) => c.type === 'playlist');
+  // without its track list a skin ends just above it (unless the list lives inside the screen)
+  const list = design.noCollapse ? null : design.components.find((c) => c.type === 'playlist');
   const collapsedHeight = list ? list.y - 8 : null;
 
   const states = {};
@@ -3166,7 +5917,7 @@ function build(design, mockDir) {
         layout: 'absolute',
         width: design.width,
         height: design.height,
-        background: 'assets/background.png',
+        background: backgroundFile,
         titleBar,
         ...(collapsedHeight ? { collapsedHeight } : {}),
         resize: design.resize ?? MORE[design.folder]?.resize,
@@ -3286,11 +6037,13 @@ function photoSkin(photo, portrait) {
 function recorderPhotoSkin(photo) {
   const PHOTO = [492, 800];
   const k = 0.8;
+  const cropLeft = 22;
+  const cropRight = 22;
   const [faceWidth, faceHeight] = [PHOTO[0] * k, PHOTO[1] * k];
-  const width = Math.floor(faceWidth);
+  const width = Math.floor(faceWidth) - cropLeft - cropRight;
   const y0 = Math.floor(faceHeight);
   const image = `url("${pathToFileURL(photo).href}")`;
-  const box = (x, y, w, h) => ({ x: Math.round(x * k), y: Math.round(y * k), width: Math.round(w * k), height: Math.round(h * k) });
+  const box = (x, y, w, h) => ({ x: Math.round(x * k) - cropLeft, y: Math.round(y * k), width: Math.round(w * k), height: Math.round(h * k) });
   const round = (cx, cy, w, h = w) => box(cx - w / 2, cy - h / 2, w, h);
   const key = (action, at, look, more = {}) => button(action, 'none', at.x - 3, at.y - 3, at.width + 6, at.height + 6, look, more);
   // the display, in pixels of the photograph
@@ -3298,7 +6051,7 @@ function recorderPhotoSkin(photo) {
   const bar = box(106, 440, 256, 38);
   const on = (x, y, w, h) => box(106 + x, 297 + y, w, h);
   const INK = '#15171a';
-  const listY = y0 + 8;
+  const listY = y0 + 4;
   return {
     folder: 'recorder-pcm',
     out: join(ROOT, 'local-skins', 'recorder-pcm'),
@@ -3310,12 +6063,12 @@ function recorderPhotoSkin(photo) {
     },
     keywords: ['recorder', 'photograph', 'pocket', 'display', 'upright'],
     width,
-    height: listY + 158,
+    height: listY + 156,
     resize: { stretchY: listY + 75 },
     titleBar: '#ffffff',
     pad: 3,
     css: `
-      body { background: ${image} 0 0 / ${faceWidth}px ${faceHeight}px no-repeat, #fff; font-family: "Helvetica Neue", Arial, sans-serif; }
+      body { background: ${image} ${-cropLeft}px 0 / ${faceWidth}px ${faceHeight}px no-repeat, #fff; font-family: "Helvetica Neue", Arial, sans-serif; }
       .lcd { position: absolute; left: ${lcd.x}px; top: ${lcd.y}px; width: ${lcd.width}px; height: ${lcd.height}px; border-radius: 2px;
         background: linear-gradient(#dde1e4, #cfd4d8); box-shadow: inset 0 0 6px rgba(0,0,0,.25); }
       .lcdbar { position: absolute; left: ${bar.x}px; top: ${bar.y}px; width: ${bar.width}px; height: ${bar.height}px; border-radius: 0 0 2px 2px; background: linear-gradient(#444b56, #353b45); }
@@ -3328,7 +6081,7 @@ function recorderPhotoSkin(photo) {
     `,
     art: `<div class="lcd"></div><div class="lcdbar"></div>
       <div class="lr" style="top:${on(0, 5, 0, 0).y}px">L</div><div class="lr" style="top:${on(0, 19, 0, 0).y}px">R</div>
-      <div class="well" style="left:8px;top:${listY}px;width:${width - 16}px;height:150px"></div>`,
+      <div class="well" style="left:6px;top:${listY}px;width:${width - 12}px;height:150px"></div>`,
     buttons: [
       // the keys of the machine, by what is printed on or beside them
       key('player.togglePlay', round(162, 587, 50), 'hot round', { toggle: true }), // ▶ in the middle
@@ -3353,7 +6106,7 @@ function recorderPhotoSkin(photo) {
       // on the light part of the display, beside the duration: the dark bar below is no ground for ink
       { type: 'text', source: 'track.artist', ...on(8, 86, 140, 18), fontSize: 11, color: INK },
       { type: 'volume', ...on(158, 156, 90, 9) },
-      { type: 'playlist', x: 12, y: listY + 4, width: width - 24, height: 142 },
+      { type: 'playlist', x: 10, y: listY + 4, width: width - 20, height: 142 },
     ],
   };
 }

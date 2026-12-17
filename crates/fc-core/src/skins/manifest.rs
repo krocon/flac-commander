@@ -196,13 +196,13 @@ pub enum ComponentType {
     Image,
     /// Bars that follow the music.
     Spectrum,
-    /// A picture that turns around a pivot with the position of the track and can be dragged
-    /// to seek: a tonearm, a pointer.
+    /// A picture that turns around a pivot with the position of the track (and can be dragged
+    /// to seek) or with the audio signal level (`source: "player.level"`): a tonearm, a VU meter.
     Needle,
     /// A picture that turns round and round while music plays: a reel, the label of a record.
     Spinner,
     /// A round picture of which a circle is shown whose diameter follows the position of the
-    /// track: the tape wound on a reel.
+    /// track or playlist (`source: "playlist.position"`): the tape wound on a reel.
     Pack,
 }
 
@@ -226,7 +226,8 @@ pub struct Component {
     /// What a button does – one of [`ACTIONS`].
     #[serde(default)]
     pub action: Option<String>,
-    /// What a text or time shows – one of [`TEXT_SOURCES`] / [`TIME_SOURCES`].
+    /// What a component follows or shows: required for `text` / `time`, optional for `image`,
+    /// `spinner`, `needle` (`NEEDLE_SOURCES`) and `pack` (`PACK_SOURCES`).
     #[serde(default)]
     pub source: Option<String>,
     /// Images of a button per state, or the single image of an `image`.
@@ -559,6 +560,7 @@ fn check_component(
             if c.rest.is_some() && !angle(c.rest) {
                 r.add(format!("{at}.rest"), "must be between -360 and 360");
             }
+            check_optional_source(r, at, c, NEEDLE_SOURCES);
         }
         ComponentType::Pack => {
             if c.states.as_ref().and_then(|s| s.normal.as_ref()).is_none() {
@@ -583,6 +585,7 @@ fn check_component(
             if c.clip.as_ref().is_some_and(|clip| !inside(clip)) {
                 r.add(format!("{at}.clip"), "must have a size, lie inside the box of the pack and round at most half its shorter side");
             }
+            check_optional_source(r, at, c, PACK_SOURCES);
         }
         ComponentType::Spinner => {
             if c.states.as_ref().and_then(|s| s.normal.as_ref()).is_none() {
@@ -639,9 +642,19 @@ fn check_component(
 /// What an `image` or a `spinner` may show instead of its own picture.
 pub const PICTURE_SOURCES: &[&str] = &["track.cover"];
 
+/// What a `needle` may follow; omitted means `track.position`.
+pub const NEEDLE_SOURCES: &[&str] = &["track.position", "player.level"];
+
+/// What a `pack` may follow; omitted means `track.position`.
+pub const PACK_SOURCES: &[&str] = &["track.position", "playlist.position"];
+
 fn check_picture_source(r: &mut Report, at: &str, c: &Component) {
-    if c.source.as_deref().is_some_and(|source| !PICTURE_SOURCES.contains(&source)) {
-        r.add(format!("{at}.source"), format!("must be one of: {}", PICTURE_SOURCES.join(", ")));
+    check_optional_source(r, at, c, PICTURE_SOURCES);
+}
+
+fn check_optional_source(r: &mut Report, at: &str, c: &Component, allowed: &[&str]) {
+    if c.source.as_deref().is_some_and(|source| !allowed.contains(&source)) {
+        r.add(format!("{at}.source"), format!("must be one of: {}", allowed.join(", ")));
     }
 }
 

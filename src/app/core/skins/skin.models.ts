@@ -68,8 +68,9 @@ export interface SkinComponent {
   readonly pivotX?: number | null;
   readonly pivotY?: number | null;
   /**
-   * A `needle`: degrees (clockwise) at the start and the end of the track, and at rest.
-   * A `pack`: the diameter of the circle shown, in CSS pixels.
+   * A `needle`: degrees (clockwise) across its source (`track.position` or `player.level`),
+   * and at rest. A `pack`: diameter of the circle shown across its source (`track.position`
+   * or `playlist.position`), in CSS pixels.
    */
   readonly from?: number | null;
   readonly to?: number | null;

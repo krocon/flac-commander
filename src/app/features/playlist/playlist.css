@@ -158,3 +158,11 @@ button {
     font-size: 10px;
   }
 }
+
+/* playlist shown inside a skin's screen (over cover art): opaque surface so text stays readable */
+:host(.compact.overlay) .playlist {
+  padding: 6px;
+  background: var(--player-surface);
+  border: 1px solid var(--player-border);
+  border-radius: var(--player-radius);
+}

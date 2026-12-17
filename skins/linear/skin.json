@@ -1,0 +1,304 @@
+{
+  "formatVersion": 1,
+  "id": "io.github.krocon.linear",
+  "name": "Linear",
+  "version": "1.0.0",
+  "author": "FLAC Commander",
+  "description": "A dual-microphone handheld Linear PCM recorder: backlit monochrome LCD display, red REC ring and tactile deck keys.",
+  "keywords": [
+    "recorder",
+    "pcm",
+    "handheld",
+    "microphones",
+    "lcd",
+    "light",
+    "hi-res",
+    "skeuomorphic"
+  ],
+  "preview": "preview.webp",
+  "theme": {
+    "background": "#dfe3e8",
+    "surface": "#d6e1ea",
+    "surfaceRaised": "#eef3f7",
+    "foreground": "#141920",
+    "muted": "#3c4854",
+    "accent": "#b81d18",
+    "accentContrast": "#ffffff",
+    "border": "#5a6570",
+    "ok": "#1e6628",
+    "danger": "#b81d18",
+    "focus": "#144c8a",
+    "fontFamily": "\"Helvetica Neue\", Helvetica, Arial, sans-serif",
+    "fontMono": "Menlo, Consolas, monospace",
+    "radius": 2
+  },
+  "windows": {
+    "player": {
+      "layout": "absolute",
+      "width": 348,
+      "height": 722,
+      "background": "assets/background.webp",
+      "titleBar": "#e7eaee",
+      "collapsedHeight": 579,
+      "resize": {
+        "stretchY": 649
+      },
+      "components": [
+        {
+          "type": "spectrum",
+          "x": 82,
+          "y": 225,
+          "width": 100,
+          "height": 18,
+          "color": "#141920"
+        },
+        {
+          "type": "text",
+          "source": "player.status",
+          "x": 186,
+          "y": 225,
+          "width": 70,
+          "height": 16,
+          "fontSize": 9,
+          "align": "right",
+          "color": "#b81d18"
+        },
+        {
+          "type": "time",
+          "source": "position",
+          "x": 72,
+          "y": 245,
+          "width": 122,
+          "height": 28,
+          "fontSize": 22,
+          "color": "#141920"
+        },
+        {
+          "type": "time",
+          "source": "duration",
+          "x": 196,
+          "y": 253,
+          "width": 60,
+          "height": 16,
+          "fontSize": 10,
+          "align": "right",
+          "color": "#3c4854"
+        },
+        {
+          "type": "text",
+          "source": "track.title",
+          "x": 72,
+          "y": 275,
+          "width": 184,
+          "height": 15,
+          "fontSize": 11,
+          "color": "#141920"
+        },
+        {
+          "type": "text",
+          "source": "track.artist",
+          "x": 72,
+          "y": 289,
+          "width": 110,
+          "height": 13,
+          "fontSize": 9,
+          "color": "#3c4854"
+        },
+        {
+          "type": "text",
+          "source": "track.details",
+          "x": 184,
+          "y": 289,
+          "width": 72,
+          "height": 13,
+          "fontSize": 8,
+          "align": "right",
+          "color": "#3c4854"
+        },
+        {
+          "type": "seekbar",
+          "x": 72,
+          "y": 305,
+          "width": 184,
+          "height": 7
+        },
+        {
+          "type": "volume",
+          "x": 170,
+          "y": 322,
+          "width": 86,
+          "height": 7
+        },
+        {
+          "type": "button",
+          "action": "player.togglePlay",
+          "x": 93,
+          "y": 392,
+          "width": 42,
+          "height": 42,
+          "states": {
+            "normal": "assets/play.png",
+            "hover": "assets/play-hover.png",
+            "pressed": "assets/play-pressed.png",
+            "active": "assets/play-active.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "player.previous",
+          "x": 67,
+          "y": 395,
+          "width": 31,
+          "height": 37,
+          "states": {
+            "normal": "assets/previous.png",
+            "hover": "assets/previous-hover.png",
+            "pressed": "assets/previous-pressed.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "player.next",
+          "x": 130,
+          "y": 395,
+          "width": 31,
+          "height": 37,
+          "states": {
+            "normal": "assets/next.png",
+            "hover": "assets/next-hover.png",
+            "pressed": "assets/next-pressed.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "player.pause",
+          "x": 183,
+          "y": 365,
+          "width": 41,
+          "height": 41,
+          "states": {
+            "normal": "assets/pause.png",
+            "hover": "assets/pause-hover.png",
+            "pressed": "assets/pause-pressed.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "player.stop",
+          "x": 183,
+          "y": 419,
+          "width": 41,
+          "height": 41,
+          "states": {
+            "normal": "assets/stop.png",
+            "hover": "assets/stop-hover.png",
+            "pressed": "assets/stop-pressed.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "player.open",
+          "x": 236,
+          "y": 364,
+          "width": 42,
+          "height": 42,
+          "states": {
+            "normal": "assets/open.png",
+            "hover": "assets/open-hover.png",
+            "pressed": "assets/open-pressed.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "app.playlist",
+          "x": 236,
+          "y": 424,
+          "width": 39,
+          "height": 39,
+          "states": {
+            "normal": "assets/playlist.png",
+            "hover": "assets/playlist-hover.png",
+            "pressed": "assets/playlist-pressed.png",
+            "active": "assets/playlist-active.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "app.skins",
+          "x": 46,
+          "y": 424,
+          "width": 39,
+          "height": 39,
+          "states": {
+            "normal": "assets/skins.png",
+            "hover": "assets/skins-hover.png",
+            "pressed": "assets/skins-pressed.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "player.repeat",
+          "x": 49,
+          "y": 370,
+          "width": 35,
+          "height": 35,
+          "states": {
+            "normal": "assets/repeat.png",
+            "hover": "assets/repeat-hover.png",
+            "pressed": "assets/repeat-pressed.png",
+            "active": "assets/repeat-active.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "player.shuffle",
+          "x": 141,
+          "y": 370,
+          "width": 35,
+          "height": 35,
+          "states": {
+            "normal": "assets/shuffle.png",
+            "hover": "assets/shuffle-hover.png",
+            "pressed": "assets/shuffle-pressed.png",
+            "active": "assets/shuffle-active.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "window.equalizer",
+          "x": 141,
+          "y": 425,
+          "width": 35,
+          "height": 35,
+          "states": {
+            "normal": "assets/equalizer.png",
+            "hover": "assets/equalizer-hover.png",
+            "pressed": "assets/equalizer-pressed.png",
+            "active": "assets/equalizer-active.png"
+          }
+        },
+        {
+          "type": "button",
+          "action": "window.library",
+          "x": 297,
+          "y": 240,
+          "width": 42,
+          "height": 100,
+          "states": {
+            "normal": "assets/library.png",
+            "hover": "assets/library-hover.png",
+            "pressed": "assets/library-pressed.png",
+            "active": "assets/library-active.png"
+          }
+        },
+        {
+          "type": "playlist",
+          "x": 10,
+          "y": 587,
+          "width": 328,
+          "height": 124
+        }
+      ]
+    }
+  }
+}

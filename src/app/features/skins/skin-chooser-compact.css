@@ -1,0 +1,211 @@
+/* Toolbar view toggle and compact image-only Grid Lanes gallery mode. */
+
+.toolbar {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.view-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px;
+  background: var(--player-background);
+  border: 1px solid var(--player-border);
+  border-radius: 8px;
+
+  button {
+    width: 36px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--player-muted);
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+
+    &:hover {
+      color: var(--player-foreground);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--player-accent);
+      outline-offset: -2px;
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--player-accent);
+      color: var(--player-accent-contrast);
+    }
+  }
+}
+
+.skins.compact {
+  --lane-min: 108px;
+  --lane-gap: 8px;
+  display: block;
+  columns: var(--lane-min);
+  column-gap: var(--lane-gap);
+  padding: 4px;
+
+  > li {
+    display: block;
+    break-inside: avoid;
+    margin: 0 0 var(--lane-gap);
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+  }
+
+  .active :is(img, .no-preview) {
+    outline: 2px solid var(--player-accent);
+    outline-offset: 2px;
+  }
+}
+
+button.tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  text-align: center;
+
+  &:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--player-accent);
+    outline-offset: 2px;
+  }
+
+  img,
+  .no-preview {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    object-fit: initial;
+    image-rendering: auto;
+  }
+
+  .no-preview {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 3 / 4;
+    padding: 10px;
+    box-sizing: border-box;
+    color: var(--player-muted);
+    font-weight: 600;
+  }
+
+  .badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    margin: 0;
+    padding: 1px 7px;
+    border: none;
+    border-radius: 999px;
+    color: var(--player-accent-contrast);
+    background: var(--player-accent);
+    font-size: 10.5px;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+  }
+}
+
+:host(.page) {
+  .toolbar {
+    margin-top: 0;
+    gap: 10px;
+  }
+
+  .view-toggle {
+    background: var(--player-surface);
+
+    button {
+      padding: 0;
+      border-radius: 6px;
+      background: transparent;
+
+      &[aria-pressed='true'] {
+        background: var(--player-accent);
+      }
+    }
+  }
+
+  .skins.compact {
+    --lane-min: 155px;
+    --lane-gap: 12px;
+    padding: 6px 8px 24px;
+
+    :is(img, .no-preview) {
+      border-radius: 10px;
+    }
+
+    .active :is(img, .no-preview) {
+      outline: 3px solid var(--player-accent);
+      outline-offset: 2px;
+    }
+
+    .active:hover :is(img, .no-preview) {
+      transform: none;
+      box-shadow: var(--lift);
+    }
+  }
+
+  button.tile {
+    padding: 0;
+    border-radius: 10px;
+    background: none;
+
+    &:disabled :is(img, .no-preview) {
+      cursor: default;
+    }
+
+    .no-preview {
+      display: grid;
+    }
+  }
+}
+
+/* Native CSS Grid Lanes (and earlier masonry prototypes) preserve left-to-right skin order. */
+@supports (grid-template-rows: masonry) {
+  .skins.compact {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--lane-min), 1fr));
+    grid-template-rows: masonry;
+    gap: var(--lane-gap);
+    columns: unset;
+
+    > li {
+      margin: 0;
+    }
+  }
+}
+
+@supports (display: grid-lanes) {
+  .skins.compact {
+    display: grid-lanes;
+    grid-template-columns: repeat(auto-fill, minmax(var(--lane-min), 1fr));
+    gap: var(--lane-gap);
+    columns: unset;
+
+    > li {
+      margin: 0;
+    }
+  }
+}

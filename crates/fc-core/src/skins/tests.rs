@@ -76,17 +76,22 @@ fn a_correct_package_is_accepted() {
 #[test]
 fn the_built_in_skins_are_valid() {
     let library = SkinLibrary::load(None, APP);
-    let names: Vec<String> = library.list().into_iter().map(|s| s.name).collect();
+    let list = library.list();
+    let names: Vec<&str> = list.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(
         names,
         [
-            "Amp", "Beat", "Chrome", "Classic", "Click", "Console", "Crimson", "Deck", "Dial",
-            "Dub", "Ember", "Ferro", "Gauge", "Hi-Fi", "Keys", "Lever", "Magnet", "Meter",
-            "Mixtape", "Mono", "Nano", "Needle", "Neon", "Panel", "Patch", "Pocket", "Radar",
-            "Recorder", "Reel", "Retro", "Silver", "Split", "Stripe", "Studio", "Switch", "System",
-            "Tape", "Vinyl", "Walk", "Wheel"
+            "Vinyl", "Field", "Ruby", "Nano", "Master", "Reel", "Silver", "Crimson", "Crystal",
+            "Memo", "Tape", "Mixtape", "Stripe", "Radar", "Magnet", "Walk", "Classic", "Deck",
+            "Meter", "Chrome", "Ferro", "Linear", "Recorder", "Onyx", "Wheel", "Click", "Studio",
+            "Needle", "Dub", "Dial", "Hi-Fi", "Amp", "Panel", "Console", "Lever", "Switch",
+            "Patch", "Pocket", "Keys", "Beat", "Gauge", "Neon", "Ember", "Mono", "Split", "System",
+            "Retro"
         ]
     );
+    // every built-in skin has a unique place in DISPLAY_ORDER
+    let ids: Vec<&str> = list.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, DISPLAY_ORDER);
     assert!(library.get(DEFAULT_SKIN).is_some());
     let retro = library.get("io.github.krocon.retro").unwrap();
     assert!(retro.built_in);
@@ -152,6 +157,9 @@ fn a_needle_needs_a_picture_a_pivot_and_two_angles() {
     assert_eq!(needle(|c| c["to"] = 8.into()), [at]);
     assert_eq!(needle(|c| c["from"] = 400.into()), [at]);
     assert_eq!(needle(|c| c["rest"] = (-400).into()), [format!("{at}.rest")]);
+    assert_eq!(needle(|c| c["source"] = "track.position".into()), [""; 0]);
+    assert_eq!(needle(|c| c["source"] = "player.level".into()), [""; 0]);
+    assert_eq!(needle(|c| c["source"] = "playlist.position".into()), [format!("{at}.source")]);
     // the fields of a needle belong to nothing else
     assert_eq!(problems_of(|j| component(j, 3)["from"] = 3.into()), [at]);
 }
@@ -175,6 +183,9 @@ fn a_pack_needs_a_picture_and_two_diameters_that_fit() {
     assert_eq!(pack(|c| c["to"] = 0.into()), [at]);
     assert_eq!(pack(|c| c["to"] = 100.into()), [at]);
     assert_eq!(pack(|c| c["rest"] = 300.into()), [format!("{at}.rest")]);
+    assert_eq!(pack(|c| c["source"] = "track.position".into()), [""; 0]);
+    assert_eq!(pack(|c| c["source"] = "playlist.position".into()), [""; 0]);
+    assert_eq!(pack(|c| c["source"] = "player.level".into()), [format!("{at}.source")]);
     assert_eq!(pack(|c| c["pivotX"] = 3.into()), [at]);
 }
 
@@ -316,11 +327,11 @@ fn every_file_of_the_built_in_skins_is_embedded() {
     }
     let skins = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skins");
     for (folder, embedded) in [
-        "amp", "beat", "chrome", "classic", "click", "console", "crimson", "deck", "dial", "dub",
-        "ember", "ferro", "gauge", "hifi", "keys", "lever", "magnet", "meter", "mixtape", "mono",
-        "nano", "needle", "neon", "panel", "patch", "pocket", "radar", "recorder", "reel", "retro",
-        "silver", "split", "stripe", "studio", "switch", "system", "tape", "vinyl", "walk",
-        "wheel",
+        "amp", "beat", "chrome", "classic", "click", "console", "crimson", "crystal", "deck",
+        "dial", "dub", "ember", "ferro", "field", "gauge", "hifi", "keys", "lever", "linear",
+        "magnet", "master", "memo", "meter", "mixtape", "mono", "nano", "needle", "neon", "onyx",
+        "panel", "patch", "pocket", "radar", "recorder", "reel", "retro", "ruby", "silver",
+        "split", "stripe", "studio", "switch", "system", "tape", "vinyl", "walk", "wheel",
     ]
     .iter()
     .zip(BUILT_IN)
@@ -642,11 +653,12 @@ fn an_imported_skin_is_installed_listed_and_there_after_a_restart() {
     assert_eq!(
         names,
         [
-            "Amp", "Beat", "Chrome", "Classic", "Click", "Console", "Crimson", "Deck", "Dial",
-            "Dub", "Ember", "Ferro", "Gauge", "Hi-Fi", "Keys", "Lever", "Magnet", "Meter",
-            "Mixtape", "Mono", "Nano", "Needle", "Neon", "Panel", "Patch", "Pocket", "Radar",
-            "Recorder", "Reel", "Retro", "Silver", "Split", "Stripe", "Studio", "Switch", "System",
-            "Tape", "Vinyl", "Walk", "Wheel", "Test"
+            "Vinyl", "Field", "Ruby", "Nano", "Master", "Reel", "Silver", "Crimson", "Crystal",
+            "Memo", "Tape", "Mixtape", "Stripe", "Radar", "Magnet", "Walk", "Classic", "Deck",
+            "Meter", "Chrome", "Ferro", "Linear", "Recorder", "Onyx", "Wheel", "Click", "Studio",
+            "Needle", "Dub", "Dial", "Hi-Fi", "Amp", "Panel", "Console", "Lever", "Switch",
+            "Patch", "Pocket", "Keys", "Beat", "Gauge", "Neon", "Ember", "Mono", "Split", "System",
+            "Retro", "Test"
         ]
     );
 
@@ -654,6 +666,23 @@ fn an_imported_skin_is_installed_listed_and_there_after_a_restart() {
     let skin = restarted.get("org.example.test").unwrap();
     assert!(!skin.built_in);
     assert_eq!(image_size(skin.file("bg.png").unwrap()), Some((300, 200)));
+}
+
+#[test]
+fn companion_photo_skins_are_listed_next_to_their_built_in_twin() {
+    let folder = user_folder("companion-order");
+    let mut library = SkinLibrary::load(Some(folder), APP);
+    let files = package(|j| {
+        j["id"] = "local.recorder-photo".into();
+        j["name"] = "Recorder (photo)".into();
+    });
+    let entries: Vec<(&str, &[u8])> =
+        files.iter().map(|(k, v)| (k.as_str(), v.as_slice())).collect();
+    library.import_zip(&zip_of(&entries), "recorder.fcskin").unwrap();
+
+    let ids: Vec<String> = library.list().into_iter().map(|s| s.id).collect();
+    let linear_at = ids.iter().position(|id| id == "io.github.krocon.linear").unwrap();
+    assert_eq!(ids[linear_at + 1], "local.recorder-photo");
 }
 
 #[test]
