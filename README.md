@@ -1,69 +1,78 @@
 # FLAC Commander
 
-Plattformübergreifender Musikplayer für lokale Musikbibliotheken: vollständig austauschbare Skins, mehrere
-unabhängige Fenster und eine native Audio-Engine in Rust. Die Bedienung greift die Winamp-Tradition auf, Code,
-Architektur und Skin-Format sind eigenständig.
+**English** · [Deutsch](README-de.md)
 
-**Stand: alle sieben Phasen des ersten Plans umgesetzt.** Die App spielt Playlists aus lokalen Dateien, merkt sich ihren
-Zustand und lässt sich mit Skins umgestalten – mitgeliefert sind 40 Skins vom Plattenspieler „Vinyl" (Standard) bis zum Tonbandgerät „Reel", eigene Skins lassen sich als
-ZIP importieren. Playlist und Equalizer haben eigene Fenster; Titel gehen lückenlos ineinander über. Klassische
-Winamp-Skins lassen sich importieren (erster Schritt: Hauptfenster). Was offen ist und was noch niemand gehört oder
-gesehen hat, steht in der [Roadmap](docs/ROADMAP.md) und in den [manuellen Tests](docs/MANUAL-TESTS.md).
+Cross-platform music player for local music libraries: fully interchangeable skins, multiple
+independent windows, and a native audio engine in Rust. Its controls follow the Winamp tradition,
+while code, architecture, and skin format are built from scratch.
 
-## Was heute funktioniert
+<p align="center">
+  <img src="skins/ruby/preview.webp" alt="FLAC Commander with the Ruby skin" width="610"><br>
+  <sub>FLAC Commander with the built-in <strong>Ruby</strong> skin</sub>
+</p>
 
-| Bereich | Stand |
+**Status: all seven phases of the initial plan are complete.** The app plays playlists from local
+files, remembers its state, and can be reshaped with skins – 47 skins are included, from the
+"Vinyl" turntable (default) to the "Reel" and "Ruby" tape machines, and custom skins can be
+imported as ZIP archives. Playlist and equalizer have their own windows, and tracks transition
+gaplessly. Classic Winamp skins can be imported (first step: main window). What remains open and
+what has not yet been heard or seen on real hardware is tracked in the
+[Roadmap](docs/ROADMAP.md) and [manual tests](docs/MANUAL-TESTS.md).
+
+## What works today
+
+| Area | Status |
 | --- | --- |
-| Desktop-App (Tauri 2 + Angular 22) | startet auf macOS (geprüft); Linux und Windows baut und testet die CI |
-| Wiedergabe | Play, Pause, Stop, Seek, Lautstärke, nächster/vorheriger Titel, Wiederholen (aus/Playlist/Titel), Zufall |
-| Playlist | Dateien per Dialog, Ordner und Dateien per Drag & Drop oder Kommandozeile; Titel, Interpret, Dauer aus den Tags |
-| Formate | FLAC, MP3, WAV, Ogg Vorbis, Opus, AAC/M4A, ALAC, AIFF – jeweils durch Tests an echten Dateien belegt |
-| Engine | eigener Thread, lock-freier Ringpuffer, Resampling auf die Geräterate, framegenaues Seek, Gapless |
-| Klang | 10-Band-Equalizer mit Vorverstärkung und Voreinstellungen, wirkt sofort |
-| Visualizer | Spektrum-Balken im Player und als Skin-Baustein; aus bei „Bewegung reduzieren" |
-| Robustheit | nicht abspielbare Dateien werden markiert und übersprungen; fehlende Dateien nach dem Neustart markiert; Geräteverlust pausiert |
-| Skins | zur Laufzeit wechselbar; eigenes, rein deklaratives Format mit vollständiger Prüfung; sicherer ZIP-Import und Export ([SKIN-FORMAT.md](docs/SKIN-FORMAT.md)) |
-| Winamp-Skins | Import klassischer `.wsz` als Konvertierung: Hauptfenster, Tasten, Farben – nicht pixelgenau, an echten Skins noch ungeprüft ([WINAMP-SKINS.md](docs/WINAMP-SKINS.md)) |
-| Bibliothek | eigenes Fenster: Musikordner wählen, durch Ordner gehen, Alben als Cover-Raster, Suche über Ordner, Album, Interpret und Titel, sofort abspielen oder zur Playlist hinzufügen – in der laufenden App noch ungeprüft ([ADR 0011](docs/decisions/0011-bibliothek-ohne-datenbank.md)) |
-| Fenster | Playlist, Equalizer, Bibliothek und Skin-Auswahl als eigene Fenster; alle Fenster bleiben über das Backend synchron |
-| Gemerkt wird | Playlist, aktueller Titel mit Position, Lautstärke, Wiederholen, Zufall, Skin, Fensterplätze, Ordner der Bibliothek |
-| Tastatur | zentrales Aktionssystem, Playlist als Listbox bedienbar |
-| Fehler und Protokoll | einheitliche Fehlercodes, Texte in Deutsch und Englisch, Logdatei |
+| Desktop app (Tauri 2 + Angular 22) | launches on macOS (verified); Linux and Windows are built and tested in CI |
+| Playback | play, pause, stop, seek, volume, next/previous track, repeat (off/playlist/track), shuffle |
+| Playlist | add files via dialog, drag & drop folders and files, or pass them on the command line; title, artist, and duration read from tags |
+| Formats | FLAC, MP3, WAV, Ogg Vorbis, Opus, AAC/M4A, ALAC, AIFF – each verified by tests against real files |
+| Engine | dedicated thread, lock-free ring buffer, resampling to the device rate, frame-accurate seek, gapless playback |
+| Sound | 10-band equalizer with preamp and presets, takes effect immediately |
+| Visualizer | spectrum bars in the player and as a skin component; disabled when "Reduce motion" is enabled |
+| Resilience | unplayable files are marked and skipped; missing files are marked after restart; losing the audio device pauses playback |
+| Skins | switchable at runtime; custom, purely declarative format with full validation; safe ZIP import and export ([SKIN-FORMAT.md](docs/SKIN-FORMAT.md)) |
+| Winamp skins | import of classic `.wsz` skins via conversion: main window, buttons, colors – not pixel-exact, not yet tested with real-world skins ([WINAMP-SKINS.md](docs/WINAMP-SKINS.md)) |
+| Library | dedicated window: choose a music folder, browse folders, albums as a cover grid, search across folder, album, artist, and title, play immediately or add to playlist – not yet verified in the running app ([ADR 0011](docs/decisions/0011-bibliothek-ohne-datenbank.md)) |
+| Windows | playlist, equalizer, library, and skin picker as separate windows; all windows stay in sync via the backend |
+| Persisted state | playlist, current track with position, volume, repeat, shuffle, skin, window positions, library folder |
+| Keyboard | central action system; playlist operable as a listbox |
+| Errors and logging | unified error codes, messages in German and English, log file |
 
-Noch nicht vorhanden: Umsortieren der Playlist, Mehrfachauswahl; die Bibliothek kennt keine Sortierung nach Jahr
-und keine Ansicht „alle Alben eines Interpreten" über Ordner hinweg.
-Die Audio-Ausgabe unter Windows und Linux ist an echter Hardware noch ungeprüft.
+Not yet available: reordering the playlist, multi-select; the library does not support sorting by
+year or an "all albums by an artist" view across folders.
+Audio output on Windows and Linux has not yet been verified on real hardware.
 
-### Tastatur
+### Keyboard
 
-| Taste | Aktion |
+| Key | Action |
 | --- | --- |
-| Leertaste | Wiedergabe / Pause (ohne Titel: Datei öffnen) |
-| V | Stopp |
-| ← / → | 5 Sekunden zurück / vor |
-| ↑ / ↓ | lauter / leiser |
-| Z / B | vorheriger / nächster Titel |
-| R / S | Wiederholen umschalten / Zufall |
-| ⌘O bzw. Strg+O | Dateien hinzufügen |
-| ⌘L bzw. Strg+L | Playlist in eigenem Fenster / im Hauptfenster |
-| ⌘E bzw. Strg+E | Equalizer-Fenster |
-| ⌘B bzw. Strg+B | Bibliothek-Fenster |
-| ⌘K bzw. Strg+K | Skin wählen |
-| ⌘0 bzw. Strg+0 | zurück zum Standard-Skin (gilt in jedem Skin) |
-| in der Playlist: ↑ ↓ Pos1 Ende | Auswahl bewegen |
-| in der Playlist: Enter / Entf | ausgewählten Titel abspielen / entfernen |
-| in der Bibliothek: ⌘F bzw. Strg+F | Suchfeld; Esc leert die Suche |
-| in der Bibliothek: Tab, Enter | Kachel oder Titel wählen; Enter öffnet ein Album bzw. spielt einen Titel |
+| Space | Play / pause (with no track: open file) |
+| V | Stop |
+| ← / → | 5 seconds back / forward |
+| ↑ / ↓ | Volume up / down |
+| Z / B | Previous / next track |
+| R / S | Cycle repeat / toggle shuffle |
+| ⌘O or Ctrl+O | Add files |
+| ⌘L or Ctrl+L | Playlist in its own window / in the main window |
+| ⌘E or Ctrl+E | Equalizer window |
+| ⌘B or Ctrl+B | Library window |
+| ⌘K or Ctrl+K | Choose a skin |
+| ⌘0 or Ctrl+0 | Back to the default skin (works in every skin) |
+| In playlist: ↑ ↓ Home End | Move selection |
+| In playlist: Enter / Del | Play / remove selected track |
+| In library: ⌘F or Ctrl+F | Search field; Esc clears the search |
+| In library: Tab, Enter | Select tile or track; Enter opens an album or plays a track |
 
-## Voraussetzungen
+## Prerequisites
 
-- Node.js 22.22+ oder 24.15+, pnpm 10
+- Node.js 22.22+ or 24.15+, pnpm 10
 - Rust 1.93+ (stable)
-- cmake und ein C-Compiler (für libopus; ohne: `--no-default-features`, dann kein Opus)
-- Linux zusätzlich: `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+- `cmake` and a C compiler (for libopus; without them, use `--no-default-features` to build without Opus)
+- Linux additionally: `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
   libssl-dev libasound2-dev`
 
-## Start
+## Getting started
 
 ```bash
 pnpm install
@@ -73,37 +82,39 @@ pnpm install
 pnpm dev
 ```
 
-Alles prüfen (Format, Lint, Tests, Build – Frontend und Rust):
+Run all checks (format, lint, tests, build – frontend and Rust):
 
 ```bash
 pnpm check
 ```
 
-Dateien oder Ordner direkt mit der App öffnen bzw. eine Datei über die Engine ohne App abspielen:
+Open files or folders directly in the app, or play a file through the engine without the app:
 
 ```bash
-pnpm tauri dev -- -- --volume 0.3 "pfad/zu/einem/album"
+pnpm tauri dev -- -- --volume 0.3 "path/to/an/album"
 ```
 
 ```bash
-cargo run -p fc-core --example play -- "pfad/zur/datei.flac" --seconds 10 --volume 0.3
+cargo run -p fc-core --example play -- "path/to/file.flac" --seconds 10 --volume 0.3
 ```
 
-Mehr dazu in [DEVELOPMENT.md](docs/DEVELOPMENT.md).
+More details in [DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-## Dokumentation
+## Documentation
 
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md) – Schichten, Datenflüsse, Abhängigkeiten
-- [AUDIO-ENGINE.md](docs/AUDIO-ENGINE.md) – Audio-Architektur und Threading
-- [SKIN-FORMAT.md](docs/SKIN-FORMAT.md) – das Skin-Format und wie man einen Skin baut
-- [WINAMP-SKINS.md](docs/WINAMP-SKINS.md) – klassische Skins: Analyse und Stand des Imports
-- [SECURITY.md](docs/SECURITY.md) – Sicherheitsmodell, Skin-Import
-- [ROADMAP.md](docs/ROADMAP.md) – Phasen und Meilensteine
-- [RISKS.md](docs/RISKS.md) – technische Risiken und offene Entscheidungen
-- [MANUAL-TESTS.md](docs/MANUAL-TESTS.md) – was nur mit echter Hardware prüfbar ist
-- [decisions/](docs/decisions) – Architekturentscheidungen (ADRs)
-- [best-practices.md](docs/best-practices.md) – verbindliche Regeln für Code in diesem Repo
+*(Currently written in German.)*
 
-## Lizenz
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md) – layers, data flows, dependencies
+- [AUDIO-ENGINE.md](docs/AUDIO-ENGINE.md) – audio architecture and threading
+- [SKIN-FORMAT.md](docs/SKIN-FORMAT.md) – the skin format and how to build a skin
+- [WINAMP-SKINS.md](docs/WINAMP-SKINS.md) – classic skins: analysis and import status
+- [SECURITY.md](docs/SECURITY.md) – security model, skin import
+- [ROADMAP.md](docs/ROADMAP.md) – phases and milestones
+- [RISKS.md](docs/RISKS.md) – technical risks and open decisions
+- [MANUAL-TESTS.md](docs/MANUAL-TESTS.md) – what can only be verified on real hardware
+- [decisions/](docs/decisions) – architecture decision records (ADRs)
+- [best-practices.md](docs/best-practices.md) – binding rules for code in this repo
 
-[MIT](LICENSE) © 2026 Marc Kronberg. Abhängigkeiten behalten ihre eigenen Lizenzen (Symphonia: MPL-2.0, siehe [RISKS.md](docs/RISKS.md) R11).
+## License
+
+[MIT](LICENSE) © 2026 Marc Kronberg. Dependencies keep their own licenses (Symphonia: MPL-2.0, see [RISKS.md](docs/RISKS.md) R11).
